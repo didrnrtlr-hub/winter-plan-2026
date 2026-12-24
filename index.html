@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>꿈을 펴는 겨울방학 - 4학년 실시간 계획서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 상단 네비게이션 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <span class="brand-icon" aria-hidden="true">❄️</span>
+        <div>
+          <div class="brand-title">꿈을 펴는 겨울방학</div>
+          <div class="brand-sub" id="topbarClassSubtitle">상탄초등학교 4학년 1반 실시간 계획서</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions" id="topbarActions">
+        <div class="class-switcher-wrap" id="topbarClassSwitcherWrap">
+          <select id="classSelect" class="class-select" aria-label="학급(반) 선택"></select>
+        </div>
+        <span class="sync-pill" id="syncStatusPill" title="Supabase 실시간 클라우드 DB와 동기화됩니다">
+          <span class="sync-dot"></span>실시간 클라우드 연동
+        </span>
+        <div id="userSessionArea"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="main-wrap">
+    <!-- 1. 로그인 / 입장 화면 -->
+    <section id="loginView" class="view-section">
+      <div class="hero-card">
+        <div class="hero-badge" id="heroClassBadge">2026학년도 상탄초등학교 4학년 1반 겨울방학</div>
+        <h1 class="hero-title">안녕! 나의 겨울방학을 기록해 볼까?</h1>
+        <p class="hero-desc">
+          방학 동안 나의 버킷리스트, 독서 기록, 습관 달력, 안전 약속을 차곡차곡 기록하면<br>
+          선생님께서 실시간으로 확인하고 응원해 주실 거예요!
+        </p>
+        <div class="hero-class-bar">
+          <label for="loginClassSelect">🏫 우리 반 선택:</label>
+          <select id="loginClassSelect" class="class-select"></select>
+          <button type="button" class="btn btn-outline btn-sm" id="openNewClassModalBtn">+ 새 반 만들기</button>
+          <button type="button" class="btn btn-outline btn-sm" id="copyClassLinkBtn">🔗 반 전용 링크 복사</button>
+        </div>
+      </div>
+
+      <div class="login-grid">
+        <!-- 학생 입장 카드 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="pill pill-blue">🎒 학생 입장</span>
+            <h2>내 이름 고르고 4자리 비밀번호 입력</h2>
+          </div>
+          <div class="student-grid" id="loginStudentGrid"></div>
+
+          <div class="pin-box" id="studentPinBox" hidden>
+            <div class="pin-box-title">
+              <strong id="selectedStudentLabel"></strong> 학생의 4자리 비밀번호(PIN)를 입력하세요
+            </div>
+            <div class="pin-row">
+              <input type="password" id="studentPinInput" maxlength="5" inputmode="numeric" placeholder="학번 4자리 (예: 4623)" autocomplete="off">
+              <button type="button" class="btn btn-primary" id="studentLoginBtn">입장하기</button>
+            </div>
+            <p class="helper-text" id="studentPinHelper">💡 기본 비밀번호는 <b>자기 학번 4자리</b>입니다! (예: 4학년 6반 23번 → <code>4623</code>)</p>
+            <p class="error-text" id="studentPinError" hidden></p>
+          </div>
+        </div>
+
+        <!-- 교사 입장 카드 -->
+        <div class="panel-card panel-cream">
+          <div class="panel-header">
+            <span class="pill pill-cream">👩‍🏫 선생님 전용</span>
+            <h2>실시간 현황판(대시보드) 열기</h2>
+          </div>
+          <p class="teacher-intro">
+            우리 반 학생들의 버킷리스트·독서 기록·습관 달력·안전 서약 현황과
+            <strong>각 기록의 최초 작성일·수정일</strong>을 실시간으로 한눈에 확인할 수 있습니다.
+          </p>
+          <div class="pin-row" style="margin-top: 14px;">
+            <input type="password" id="teacherPinInput" maxlength="6" inputmode="numeric" placeholder="교사 PIN (기본: 0000)" autocomplete="off">
+            <button type="button" class="btn btn-dark" id="teacherLoginBtn">현황판 열기</button>
+          </div>
+          <p class="helper-text">💡 체험용 교사 기본 비밀번호는 <code>0000</code>입니다.</p>
+          <p class="error-text" id="teacherPinError" hidden></p>
+
+          <div class="demo-tip-box">
+            <strong>✨ 실시간 동기화 체험 팁</strong>
+            <p>브라우저 탭을 2개 열어 한쪽은 <b>학생</b>, 다른 쪽은 <b>선생님 현황판</b>으로 열어두면 학생이 저장하는 즉시 선생님 화면에 반영됩니다!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 학생용 워크북 화면 -->
+    <section id="studentView" class="view-section" hidden>
+      <!-- 학생 요약 배너 -->
+      <div class="student-banner">
+        <div class="student-banner-left">
+          <div class="student-avatar" id="studentAvatar">1</div>
+          <div>
+            <div class="student-name-line">
+              <strong id="activeStudentName"></strong>
+              <span class="badge-soft" id="activeStudentLastSaved">아직 기록 없음</span>
+            </div>
+            <div class="student-progress-line" id="studentQuickStats"></div>
+          </div>
+        </div>
+        <div class="student-banner-right">
+          <button type="button" class="btn btn-outline btn-sm" id="changePinBtn">🔒 비밀번호 변경</button>
+        </div>
+      </div>
+
+      <!-- 선생님 응원 도장·코멘트 카드 (응원이 있을 때 표시) -->
+      <div class="cheer-banner" id="studentCheerBanner" hidden></div>
+
+      <!-- 학생 탭 메뉴 -->
+      <nav class="tab-nav" id="studentTabs" aria-label="겨울방학 계획서 메뉴">
+        <button type="button" class="tab-btn active" data-tab="guide">🏠 방학 안내 · 과제</button>
+        <button type="button" class="tab-btn" data-tab="bucket">⭐ 버킷리스트</button>
+        <button type="button" class="tab-btn" data-tab="reading">📚 권장도서 · 독서록</button>
+        <button type="button" class="tab-btn" data-tab="calendar">📅 습관 달력</button>
+        <button type="button" class="tab-btn" data-tab="safety">🛡️ 안전 수칙 · 서약</button>
+      </nav>
+
+      <!-- 탭 1: 방학 안내 및 과제 -->
+      <div class="tab-panel active" id="tab-guide">
+        <div class="grid-2">
+          <div class="panel-card">
+            <h3 class="section-heading">📅 겨울방학 핵심 일정</h3>
+            <ul class="info-list">
+              <li><span>겨울방학 기간</span><strong>2027년 1월 1일(금) ~ 2월 28일(일) (59일간)</strong></li>
+              <li><span>개 학 일</span><strong class="text-coral">2027년 3월 2일(화) 09:00 (4교시, 급식 후 하교)</strong><small>필기도구, 신발주머니 챙겨서 5학년 새 교실로 갑니다.</small></li>
+              <li><span>국기 다는 날</span><strong>2027년 3월 1일(월) 삼일절</strong></li>
+              <li><span>방학 중 도서관</span><strong>2027년 1월 11일(월) ~ 2월 19일(금), 오전 9시~오후 3시</strong><small>휴관: 토·일·국경일, 1/4~8, 2/22~26</small></li>
+            </ul>
+          </div>
+
+          <div class="panel-card panel-cream">
+            <h3 class="section-heading">💌 학부모님께 & 우리들의 약속</h3>
+            <p class="letter-body">
+              안녕하십니까? 올 한 해 우리 아이들의 성장을 위해 학교 교육활동에 아낌없는 응원과 협조를 보내주셔서 진심으로 감사드립니다. 다가오는 겨울방학 동안 아이들이 가정에서 규칙적인 생활 습관을 기르고, 가족과 함께 따뜻하고 소중한 경험을 쌓을 수 있도록 보살펴 주시기 바랍니다.
+            </p>
+            <div class="mini-note">
+              <strong>상탄초 4학년 교사 일동</strong> · 담임 선생님 연락처: <b>학교종이톡</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: 16px;">
+          <div class="panel-card panel-mint">
+            <div class="card-head-row">
+              <h3 class="section-heading">📌 공통 과제 체크</h3>
+              <span class="timestamp-tag" id="commonTaskTimestamp"></span>
+            </div>
+            <div class="check-stack" id="commonTasksContainer"></div>
+          </div>
+
+          <div class="panel-card panel-coral">
+            <div class="card-head-row">
+              <h3 class="section-heading">✨ 선택 과제 (1가지 선택)</h3>
+              <span class="timestamp-tag" id="choiceTaskTimestamp"></span>
+            </div>
+            <div id="choiceTasksContainer"></div>
+            <div class="form-group" style="margin-top: 12px;">
+              <label for="choiceProjectDetail">나의 선택 주제 / 간단 계획</label>
+              <input type="text" id="choiceProjectDetail" placeholder="예: 온작품읽기 - 꽃들에게 희망을 / 가족 눈썰매장 추억 일기">
+            </div>
+            <button type="button" class="btn btn-coral btn-sm" id="saveChoiceTaskBtn" style="margin-top: 8px;">선택 과제 저장</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 2: 버킷리스트 -->
+      <div class="tab-panel" id="tab-bucket">
+        <div class="panel-card">
+          <div class="card-head-row">
+            <div>
+              <h3 class="section-heading">⭐ 나의 겨울방학 버킷리스트</h3>
+              <p class="section-sub">겨울방학 동안 이건 꼭 해보고 싶다!</p>
+            </div>
+            <span class="timestamp-tag" id="bucketTimestamp"></span>
+          </div>
+          <div class="bucket-form" id="bucketFormContainer"></div>
+
+          <hr class="divider">
+
+          <h3 class="section-heading" style="margin-bottom: 10px;">🤝 나와의 약속 (겨울방학 동안 이건 꼭 지킬 거야!)</h3>
+          <div class="promise-form" id="promiseFormContainer"></div>
+
+          <div class="action-bar">
+            <button type="button" class="btn btn-primary" id="saveBucketBtn">💾 버킷리스트 · 약속 저장하기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 3: 권장도서 & 독서 기록표 -->
+      <div class="tab-panel" id="tab-reading">
+        <!-- 우리 반 독서왕 1·2·3위 -->
+        <div class="ranking-card ranking-reading" id="studentReadingRanking"></div>
+
+        <div class="panel-card">
+          <div class="card-head-row">
+            <div>
+              <h3 class="section-heading">✍️ 생각을 키우는 독서 기록표</h3>
+              <p class="section-sub">매일 30분 이상 책 속에 풍덩~! 기록할 때마다 작성일과 수정일이 자동으로 남아요.</p>
+            </div>
+            <button type="button" class="btn btn-mint" id="openReadingModalBtn">+ 새 책 기록하기</button>
+          </div>
+          <div id="readingLogList" class="reading-list"></div>
+        </div>
+
+        <div class="panel-card" style="margin-top: 16px;">
+          <div class="card-head-row">
+            <div>
+              <h3 class="section-heading">📖 2027학년도 4학년 권장도서 25선</h3>
+              <p class="section-sub">읽은 책 옆의 ‘독서록 쓰기’ 버튼을 누르면 제목이 바로 입력돼요!</p>
+            </div>
+            <input type="search" id="bookSearchInput" class="search-input" placeholder="책 제목·출판사·주제 검색...">
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="recommendedBooksTable">
+              <thead>
+                <tr>
+                  <th style="width: 52px;">번호</th>
+                  <th>도서명</th>
+                  <th style="width: 120px;">출판사</th>
+                  <th style="width: 170px;">주제분류</th>
+                  <th style="width: 96px;">비고</th>
+                  <th style="width: 104px;">기록</th>
+                </tr>
+              </thead>
+              <tbody id="recommendedBooksBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 4: 습관 달력 -->
+      <div class="tab-panel" id="tab-calendar">
+        <!-- 우리 반 성실왕 1·2·3위 -->
+        <div class="ranking-card ranking-habit" id="studentHabitRanking"></div>
+
+        <div class="panel-card">
+          <div class="cal-top-bar">
+            <div>
+              <h3 class="section-heading" id="calendarMonthTitle">2027년 1월 습관 달력</h3>
+              <p class="section-sub">날짜 칸을 눌러 오늘 실천한 학습·독서·운동을 기록하면 ◯ 표시와 작성/수정일이 저장돼요!</p>
+            </div>
+            <div class="month-switcher">
+              <button type="button" class="btn btn-sm btn-primary" data-month="2027-01">2027년 1월</button>
+              <button type="button" class="btn btn-sm btn-outline" data-month="2027-02">2027년 2월 · 개학</button>
+            </div>
+          </div>
+
+          <div class="calendar-grid-wrap" id="calendarContainer"></div>
+        </div>
+      </div>
+
+      <!-- 탭 5: 안전 수칙 & 서약 -->
+      <div class="tab-panel" id="tab-safety">
+        <div class="panel-card">
+          <div class="card-head-row">
+            <div>
+              <h3 class="section-heading">🛡️ 겨울방학은 안전하게 보내야지!</h3>
+              <p class="section-sub">영역별 안전 수칙을 하나씩 읽고 체크한 뒤 맨 아래에서 안전 서약을 완료하세요.</p>
+            </div>
+            <span class="badge-soft" id="safetyCountBadge">0 / 50 확인</span>
+          </div>
+
+          <div id="safetyCategoriesContainer" class="safety-stack"></div>
+
+          <div class="pledge-card">
+            <div class="pledge-title">저는 안전한 겨울방학을 위해 위 내용을 꼭 지킬 것을 약속합니다!</div>
+            <div class="pledge-form-row">
+              <span>2026년 12월 31일 이 세상에 단 하나뿐인 소중한 나</span>
+              <input type="text" id="pledgeNameInput" placeholder="내 이름 입력">
+              <button type="button" class="btn btn-primary" id="savePledgeBtn">✍️ 안전 서약하기</button>
+            </div>
+            <div class="timestamp-tag" id="pledgeTimestamp" style="margin-top: 8px; display: inline-block;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 교사용 실시간 현황판 화면 -->
+    <section id="teacherView" class="view-section" hidden>
+      <div class="teacher-header-bar">
+        <div>
+          <span class="pill pill-cream">👩‍🏫 교사용 실시간 현황판</span>
+          <h1 class="teacher-title" id="teacherDashboardTitle">4학년 1반 겨울방학 기록 모니터링</h1>
+        </div>
+        <div class="teacher-header-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="copyClassLinkBtn2">🔗 우리 반 링크 복사</button>
+          <button type="button" class="btn btn-outline btn-sm" id="manageStudentsBtn">👥 반 설정 · 학생 명단</button>
+          <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">📥 엑셀(CSV) 내보내기</button>
+        </div>
+      </div>
+
+      <!-- 요약 통계 카드 -->
+      <div class="stats-grid" id="teacherStatsGrid"></div>
+
+      <!-- 우리 반 독서왕 & 성실왕 1·2·3위 -->
+      <div class="grid-2" style="margin-bottom: 18px;">
+        <div class="ranking-card ranking-reading" id="teacherReadingRanking" style="margin-bottom:0;"></div>
+        <div class="ranking-card ranking-habit" id="teacherHabitRanking" style="margin-bottom:0;"></div>
+      </div>
+
+      <!-- 현황표 + 실시간 활동 로그 -->
+      <div class="dashboard-layout">
+        <div class="panel-card">
+          <div class="card-head-row">
+            <div>
+              <h3 class="section-heading">📋 학생별 실시간 기록 현황</h3>
+              <p class="section-sub">학생을 클릭하면 모든 기록과 최초 작성일·수정일·수정 횟수를 자세히 볼 수 있어요.</p>
+            </div>
+            <input type="search" id="teacherSearchInput" class="search-input" placeholder="학생 이름·번호 검색...">
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 56px;">번호</th>
+                  <th style="width: 88px;">이름</th>
+                  <th>버킷리스트</th>
+                  <th>독서</th>
+                  <th>습관달력</th>
+                  <th>안전서약</th>
+                  <th>응원</th>
+                  <th>최근 기록 · 수정일시</th>
+                  <th style="width: 84px;">상세</th>
+                </tr>
+              </thead>
+              <tbody id="teacherStudentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card panel-cream">
+          <div class="card-head-row">
+            <h3 class="section-heading">⚡ 실시간 활동 로그</h3>
+            <span class="sync-mini">LIVE</span>
+          </div>
+          <p class="section-sub" style="margin-bottom: 12px;">작성·수정 시각이 자동으로 누적됩니다.</p>
+          <div id="activityFeedList" class="activity-feed"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모달: 독서 기록 작성/수정 -->
+  <div class="modal-backdrop" id="readingModal" hidden>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="readingModalTitle">📚 독서 기록 쓰기</h3>
+        <button type="button" class="icon-close" data-close-modal="readingModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="readingEditId">
+        <div class="form-group">
+          <label for="readingDateInput">읽은 날짜</label>
+          <input type="date" id="readingDateInput">
+        </div>
+        <div class="form-group">
+          <label for="readingTitleInput">책 제목</label>
+          <input type="text" id="readingTitleInput" placeholder="예: 꽃들에게 희망을">
+        </div>
+        <div class="form-group">
+          <label for="readingThoughtInput">내용, 느낌, 생각 등 적기 <span class="min-char-badge" id="readingMinCharLabel">최소 30자 이상</span></label>
+          <textarea id="readingThoughtInput" rows="4" placeholder="가장 기억에 남는 장면, 주인공에게 하고 싶은 말, 새로 알게 된 점 등을 30자 이상 자세히 적어 보세요!"></textarea>
+          <div class="char-meter-wrap">
+            <div class="char-meter-bar"><div class="char-meter-fill" id="readingCharMeterFill"></div></div>
+            <div class="char-meter-text" id="readingCharMeterText">공백 제외 0 / 30자</div>
+          </div>
+          <p class="error-text" id="readingThoughtError" hidden></p>
+        </div>
+        <div class="modal-meta-box" id="readingModalMeta" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger-outline btn-sm" id="deleteReadingBtn" hidden>삭제</button>
+        <div style="margin-left: auto; display: flex; gap: 8px;">
+          <button type="button" class="btn btn-outline" data-close-modal="readingModal">취소</button>
+          <button type="button" class="btn btn-primary" id="saveReadingBtn">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 습관 달력 날짜 기록 -->
+  <div class="modal-backdrop" id="habitModal" hidden>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="habitModalTitle">📅 습관 기록</h3>
+        <button type="button" class="icon-close" data-close-modal="habitModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="habitDateKey">
+        <label class="habit-toggle-label">
+          <input type="checkbox" id="habitCompletedCheck" checked>
+          <span>오늘 계획대로 실천했어요! (달력에 <strong>◯ 표시</strong>)</span>
+        </label>
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="habitContentInput">활동 내역과 시간 또는 책 읽은 권수</label>
+          <textarea id="habitContentInput" rows="4" placeholder="예: 독서 30분, 줄넘기 100번, 수학 문제집 3쪽"></textarea>
+        </div>
+        <div class="modal-meta-box" id="habitModalMeta" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger-outline btn-sm" id="deleteHabitBtn" hidden>기록 지우기</button>
+        <div style="margin-left: auto; display: flex; gap: 8px;">
+          <button type="button" class="btn btn-outline" data-close-modal="habitModal">취소</button>
+          <button type="button" class="btn btn-primary" id="saveHabitBtn">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 교사용 학생 상세 보기 -->
+  <div class="modal-backdrop" id="studentDetailModal" hidden>
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">학생 상세 기록</h3>
+        <button type="button" class="icon-close" data-close-modal="studentDetailModal">✕</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="studentDetailModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 학생 명단 관리 (교사용) -->
+  <div class="modal-backdrop" id="manageStudentsModal" hidden>
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3>👥 학급 학생 명단 · PIN 관리</h3>
+        <button type="button" class="icon-close" data-close-modal="manageStudentsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- 명단 일괄 등록 (양식 파일 업로드 + 복사 붙여넣기) -->
+        <div class="bulk-box">
+          <div class="bulk-box-head">
+            <strong>📋 학생 명단 일괄 등록 (양식 파일 · 붙여넣기)</strong>
+            <span class="badge-soft" id="bulkPreviewCount">0명 인식됨</span>
+          </div>
+
+          <div class="template-bar">
+            <button type="button" class="btn btn-outline btn-sm" id="downloadTemplateBtn">📥 명단 양식 다운로드 (엑셀용 CSV)</button>
+            <label class="btn btn-primary btn-sm file-upload-label" for="uploadRosterFileInput">
+              📤 작성한 양식 파일 올리기 (.csv)
+              <input type="file" id="uploadRosterFileInput" accept=".csv,.txt" hidden>
+            </label>
+          </div>
+          <p class="helper-text" style="margin-top:6px;margin-bottom:8px;">
+            양식을 내려받아 엑셀에서 <b>번호·이름·비밀번호(PIN)</b>를 입력한 뒤 올리거나, 아래 칸에 바로 붙여넣으세요. (PIN 칸을 비우면 <b>자기 학번 4자리</b>가 자동 설정됩니다. 예: 4학년 6반 23번 → <code>4623</code>)
+          </p>
+
+          <textarea id="bulkStudentTextarea" rows="4" placeholder="예:&#10;1,김하늘&#10;2,이바다&#10;23,박별&#10;(PIN을 비워두면 각 학생의 학번 4자리가 자동으로 들어갑니다)"></textarea>
+          <div class="bulk-options-row">
+            <label class="bulk-check">
+              <input type="checkbox" id="bulkReplaceCheck" checked>
+              <span>기존 명단(샘플)을 지우고 새로 교체</span>
+            </label>
+            <div class="bulk-pin-wrap">
+              <span>기본 PIN:</span>
+              <input type="text" id="bulkDefaultPin" value="" maxlength="5" placeholder="학번 자동" style="width:92px;padding:6px 8px;text-align:center;">
+              <button type="button" class="btn btn-mint btn-sm" id="bulkImportBtn">일괄 등록하기</button>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" style="margin:16px 0;">
+
+        <!-- 개별 추가 -->
+        <div style="font-size:13.5px;font-weight:700;color:#254E70;margin-bottom:8px;">➕ 학생 1명 개별 추가</div>
+        <div class="add-student-row">
+          <input type="number" id="newStudentNo" placeholder="번호" min="1" max="50" style="width: 78px;">
+          <input type="text" id="newStudentName" placeholder="학생 이름 (예: 김하늘)">
+          <input type="text" id="newStudentPin" placeholder="PIN (비우면 학번)" maxlength="5" style="width: 126px;">
+          <button type="button" class="btn btn-primary btn-sm" id="addStudentBtn">추가</button>
+        </div>
+
+        <div style="font-size:13.5px;font-weight:700;color:#254E70;margin:12px 0 8px;">등록된 학생 목록</div>
+        <div id="manageStudentList" class="manage-student-list"></div>
+
+        <hr class="divider" style="margin:16px 0;">
+        <div class="setting-row-box" style="margin-bottom:10px;">
+          <div>
+            <strong>🏫 현재 반 정보 · 교사 비밀번호(PIN) 설정</strong>
+            <div class="helper-text" style="margin-top:2px;">학교명·학년·반 이름과 이 반의 교사 PIN을 변경할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <input type="text" id="editClassSchool" placeholder="학교명" style="width:110px;">
+            <input type="text" id="editClassGrade" placeholder="학년" style="width:68px;text-align:center;">
+            <input type="text" id="editClassName" placeholder="반" style="width:68px;text-align:center;">
+            <input type="text" id="editTeacherPin" placeholder="교사PIN" maxlength="6" style="width:82px;text-align:center;">
+            <button type="button" class="btn btn-dark btn-sm" id="saveClassInfoBtn">반 정보 저장</button>
+          </div>
+        </div>
+
+        <div class="setting-row-box">
+          <div>
+            <strong>📝 독서록 최소 글자 수 설정 (공백 제외)</strong>
+            <div class="helper-text" style="margin-top:2px;">단순히 ‘재밌었다’만 쓰지 않도록 최소 글자 수를 정할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" id="minReadingCharsInput" min="10" max="200" value="30" style="width:76px;text-align:center;">
+            <span style="font-size:13px;font-weight:600;">자 이상</span>
+            <button type="button" class="btn btn-primary btn-sm" id="saveMinCharsBtn">적용</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="manageStudentsModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 새 반 만들기 -->
+  <div class="modal-backdrop" id="newClassModal" hidden>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🏫 새 학급(반) 만들기</h3>
+        <button type="button" class="icon-close" data-close-modal="newClassModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="newClassSchoolInput">학교 이름</label>
+          <input type="text" id="newClassSchoolInput" value="상탄초등학교">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label for="newClassGradeInput">학년</label>
+            <input type="text" id="newClassGradeInput" value="4학년">
+          </div>
+          <div class="form-group">
+            <label for="newClassNameInput">반 이름</label>
+            <input type="text" id="newClassNameInput" placeholder="예: 6반 또는 해바라기반">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="newClassPinInput">이 반의 선생님 비밀번호(PIN)</label>
+          <input type="text" id="newClassPinInput" value="0000" maxlength="6" placeholder="기본: 0000">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="newClassModal">취소</button>
+        <button type="button" class="btn btn-primary" id="createClassBtn">반 만들기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div class="toast" id="toastEl" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
