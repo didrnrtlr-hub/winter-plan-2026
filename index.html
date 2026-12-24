@@ -113,7 +113,9 @@
             <div class="student-progress-line" id="studentQuickStats"></div>
           </div>
         </div>
-        <div class="student-banner-right">
+        <div class="student-banner-right" style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="studentPrintBtn">🖨️ 내 계획서 인쇄 / PDF</button>
+          <button type="button" class="btn btn-mint btn-sm" id="studentDownloadBtn">💾 파일 저장 (.html)</button>
           <button type="button" class="btn btn-outline btn-sm" id="changePinBtn">🔒 비밀번호 변경</button>
         </div>
       </div>
@@ -298,9 +300,11 @@
           <h1 class="teacher-title" id="teacherDashboardTitle">4학년 1반 겨울방학 기록 모니터링</h1>
         </div>
         <div class="teacher-header-actions">
-          <button type="button" class="btn btn-outline btn-sm" id="copyClassLinkBtn2">🔗 우리 반 링크 복사</button>
+          <button type="button" class="btn btn-primary btn-sm" id="printAllStudentsBtn">🖨️ 전체 학생 일괄 인쇄 / PDF</button>
+          <button type="button" class="btn btn-mint btn-sm" id="downloadAllStudentsBtn">📦 전체 자료 저장 (.html)</button>
+          <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">📥 엑셀(CSV)</button>
           <button type="button" class="btn btn-outline btn-sm" id="manageStudentsBtn">👥 반 설정 · 학생 명단</button>
-          <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">📥 엑셀(CSV) 내보내기</button>
+          <button type="button" class="btn btn-outline btn-sm" id="copyClassLinkBtn2">🔗 우리 반 링크 복사</button>
         </div>
       </div>
 
@@ -431,7 +435,9 @@
       </div>
       <div class="modal-body" id="detailModalBody"></div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-close-modal="studentDetailModal">닫기</button>
+        <button type="button" class="btn btn-outline btn-sm" id="detailPrintStudentBtn">🖨️ 이 학생 인쇄 / PDF</button>
+        <button type="button" class="btn btn-mint btn-sm" id="detailDownloadStudentBtn">💾 이 학생 파일 저장</button>
+        <button type="button" class="btn btn-primary" data-close-modal="studentDetailModal" style="margin-left:auto;">닫기</button>
       </div>
     </div>
   </div>
@@ -563,6 +569,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="supabase-client.js"></script>
   <script src="data.js"></script>
+  <script src="export-print.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

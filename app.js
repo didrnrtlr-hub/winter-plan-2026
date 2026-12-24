@@ -1717,6 +1717,16 @@
       </div>
     `;
 
+    document.getElementById('detailPrintStudentBtn').onclick = () => {
+      if (window.WINTER_EXPORT) window.WINTER_EXPORT.printStudent(state, st, DATA);
+    };
+    document.getElementById('detailDownloadStudentBtn').onclick = () => {
+      if (window.WINTER_EXPORT) {
+        window.WINTER_EXPORT.downloadStudentHtml(state, st, DATA);
+        showToast(`${st.no}번 ${st.name} 학생 기록 파일을 저장했습니다! 💾`);
+      }
+    };
+
     document.getElementById('studentDetailModal').hidden = false;
 
     let selectedStampId = CHEER_STAMPS[0].id;
@@ -2183,6 +2193,18 @@
     document.getElementById('deleteHabitBtn').onclick = deleteHabitLog;
     document.getElementById('savePledgeBtn').onclick = savePledge;
 
+    document.getElementById('studentPrintBtn').onclick = () => {
+      const st = getActiveStudent();
+      if (st && window.WINTER_EXPORT) window.WINTER_EXPORT.printStudent(state, st, DATA);
+    };
+    document.getElementById('studentDownloadBtn').onclick = () => {
+      const st = getActiveStudent();
+      if (st && window.WINTER_EXPORT) {
+        window.WINTER_EXPORT.downloadStudentHtml(state, st, DATA);
+        showToast('내 겨울방학 계획서 파일을 저장했어요! 💾');
+      }
+    };
+
     document.getElementById('changePinBtn').onclick = () => {
       const st = getActiveStudent();
       if (!st) return;
@@ -2207,6 +2229,20 @@
     document.getElementById('bulkReplaceCheck').onchange = updateBulkPreview;
     document.getElementById('bulkImportBtn').onclick = importBulkStudents;
     document.getElementById('saveMinCharsBtn').onclick = saveMinReadingChars;
+    document.getElementById('printAllStudentsBtn').onclick = () => {
+      if (!window.WINTER_EXPORT) return;
+      if (!window.WINTER_EXPORT.printAllStudents(state, DATA)) {
+        showToast('출력할 학생 명단이 없습니다.');
+      }
+    };
+    document.getElementById('downloadAllStudentsBtn').onclick = () => {
+      if (!window.WINTER_EXPORT) return;
+      if (window.WINTER_EXPORT.downloadAllStudentsHtml(state, DATA)) {
+        showToast(`${state.grade} ${state.className} 전체 학생 자료 파일을 저장했습니다! 📦`);
+      } else {
+        showToast('저장할 학생 명단이 없습니다.');
+      }
+    };
     document.getElementById('exportCsvBtn').onclick = exportCsv;
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
