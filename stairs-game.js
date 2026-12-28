@@ -148,6 +148,7 @@
 
   function startNewRun() {
     if (!callbacks.canStart()) return;
+    ensureAudio(); // iOS Safari 오디오 잠금 해제
     callbacks.onConsumeTicket();
 
     stairs = [{ x: 0, y: 0, hasGift: false }];
@@ -496,6 +497,16 @@
         rightBtn.classList.add('pressed');
         stepDirection(1);
         setTimeout(() => rightBtn.classList.remove('pressed'), 80);
+      }
+    });
+
+    // 모바일 전화/알림/앱 전환 시 자동 일시정지(게이지 소진 방지) 및 BGM 정지
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && running) {
+        started = false;
+        stopBgm();
+      } else if (!document.hidden && running && bgmToggle && bgmToggle.checked) {
+        startBgm();
       }
     });
 

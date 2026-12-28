@@ -1942,3 +1942,47 @@ input:focus, textarea:focus {
 
 .quiz-feedback.ok { background: var(--mint-soft); color: var(--mint-dark); }
 .quiz-feedback.fail { background: var(--coral-soft); color: var(--coral-dark); }
+
+/* ==================== 모바일(390px) 완벽 최적화 ==================== */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.login-grid > *,
+.grid-2 > *,
+.grid-3 > *,
+.dashboard-layout > * {
+  min-width: 0;
+}
+
+#stairsGameCanvas {
+  width: 100%;
+  height: auto !important;
+  aspect-ratio: 520 / 420;
+  max-height: 410px;
+}
+
+@media (max-width: 600px) {
+  .topbar-inner { padding: 10px 12px; }
+  .main-wrap { padding: 14px 12px 48px; }
+  .panel-card { padding: 14px 12px; border-radius: 16px; }
+  .hero-card { padding: 18px 14px; }
+  .hero-title { font-size: 21px; word-break: keep-all; }
+  .hero-desc { font-size: 13px; word-break: keep-all; }
+  .hero-class-bar { width: 100%; padding: 8px 10px; }
+  .student-banner { padding: 12px 14px; }
+  .tab-btn { padding: 8px 12px; font-size: 13px; }
+  .cal-table td { height: 74px; }
+  .cal-day-btn { padding: 3px; }
+  .cal-day-head { font-size: 10.5px; }
+  .cal-circle { width: 15px; height: 15px; font-size: 9px; }
+  .cal-preview { font-size: 9.5px; -webkit-line-clamp: 2; }
+  .cal-stamp { display: none; }
+  .cal-holiday { font-size: 9px; padding: 1px 4px; }
+  .pad-btn { padding: 14px 8px; font-size: 16.5px; }
+  .game-overlay-box { padding: 16px 14px; }
+  .game-overlay-box h3 { font-size: 20px; }
+  .game-guide-list { font-size: 12px; }
+  .ticket-banner { padding: 10px 12px; }
+}
