@@ -214,6 +214,13 @@
     };
   }
 
+  async function deleteChoiceFile(path) {
+    if (!path) return;
+    const sb = initClient();
+    if (!sb) return;
+    await sb.storage.from('choice-uploads').remove([path]);
+  }
+
   window.WINTER_SB = {
     isReady,
     fetchClasses,
@@ -225,6 +232,7 @@
     insertStudentsBatch,
     insertActivityLog,
     subscribeClassRealtime,
-    uploadChoiceFile
+    uploadChoiceFile,
+    deleteChoiceFile
   };
 })();

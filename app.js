@@ -1278,8 +1278,8 @@
   async function handleChoiceDocFileSelect(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      showToast('파일 크기는 최대 10MB까지 올릴 수 있어요!');
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('파일 크기는 최대 5MB까지 올릴 수 있어요! (용량이 큰 파일은 PDF로 줄여서 올려 주세요)');
       event.target.value = '';
       return;
     }
@@ -1292,7 +1292,11 @@
     }
     try {
       showToast('📤 파일을 올리는 중입니다...');
+      const oldPath = pendingChoiceAttachment && pendingChoiceAttachment.path;
       const uploaded = await SB.uploadChoiceFile(rootState.activeClassId, st.id, file);
+      if (oldPath && oldPath !== uploaded.path && typeof SB.deleteChoiceFile === 'function') {
+        SB.deleteChoiceFile(oldPath).catch(() => {});
+      }
       pendingChoiceAttachment = uploaded;
       updateChoiceFilePreview(uploaded);
       showToast(`📄 「${file.name}」 업로드 완료! 아래 ‘제출 저장하기’를 눌러 주세요.`);
@@ -2694,6 +2698,10 @@
     };
     document.getElementById('choiceSubmitFileInput').onchange = handleChoiceDocFileSelect;
     document.getElementById('removeChoiceFileBtn').onclick = () => {
+      const oldPath = pendingChoiceAttachment && pendingChoiceAttachment.path;
+      if (oldPath && cloudConnected && SB && typeof SB.deleteChoiceFile === 'function') {
+        SB.deleteChoiceFile(oldPath).catch(() => {});
+      }
       pendingChoiceAttachment = null;
       document.getElementById('choiceSubmitFileInput').value = '';
       updateChoiceFilePreview(null);
