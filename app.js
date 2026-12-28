@@ -177,7 +177,7 @@
     const hasReadingToday = (p.readingLogs || []).some(
       (r) => r.date === today || isSameLocalDay(r.createdAt, today)
     );
-    const earned = (hasHabitToday ? 1 : 0) + (hasReadingToday ? 1 : 0);
+    const earned = (hasHabitToday ? 2 : 0) + (hasReadingToday ? 2 : 0);
     const used = (p.game && p.game.playsByDate && p.game.playsByDate[today]) || 0;
     const remaining = Math.max(0, earned - used);
     return { today, hasHabitToday, hasReadingToday, earned, used, remaining };
@@ -961,9 +961,9 @@
         <div>
           <strong>🎟️ 오늘의 보너스 게임 티켓</strong>
           <div style="font-size:12.5px;color:#5B6B79;margin-top:2px;">
-            오늘 습관 달력 기록 ${t.hasHabitToday ? '완료 (+1장 ✅)' : '미완료'} ·
-            오늘 독서록 기록 ${t.hasReadingToday ? '완료 (+1장 ✅)' : '미완료'}
-            (하루 최대 2장)
+            오늘 습관 달력 기록 ${t.hasHabitToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'} ·
+            오늘 독서록 기록 ${t.hasReadingToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'}
+            (하루 최대 4장)
           </div>
         </div>
         <span class="ticket-count-pill">남은 티켓: ${t.remaining}장</span>
@@ -986,7 +986,7 @@
           if (!cur) return false;
           const info = getTodayGameTicketInfo(cur);
           if (info.remaining <= 0) {
-            showToast('🎟️ 오늘 습관 달력이나 독서록을 먼저 기록하면 보너스 티켓(하루 최대 2장)이 열려요!');
+            showToast('🎟️ 오늘 습관 달력(+2장)이나 독서록(+2장)을 먼저 기록하면 보너스 티켓(하루 최대 4장)이 열려요!');
             return false;
           }
           return true;
