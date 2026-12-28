@@ -130,7 +130,7 @@
         createdAt: null,
         updatedAt: null,
         editCount: 0,
-        submission: { title: '', content: '', photoDataUrl: '', createdAt: null, updatedAt: null, editCount: 0 }
+        submission: { title: '', content: '', photoDataUrl: '', attachment: null, createdAt: null, updatedAt: null, editCount: 0 }
       },
       bucketList: { values: {}, promises: ['', '', ''], createdAt: null, updatedAt: null, editCount: 0 },
       readingLogs: [],
@@ -673,7 +673,7 @@
     const safetyChecked = Object.values(p.safetyChecks.items || {}).filter(Boolean).length;
     const pledgeDone = Boolean(p.safetyPledge && p.safetyPledge.signedName);
     const choiceSub = p.choiceTask && p.choiceTask.submission;
-    const choiceSubmitted = Boolean(choiceSub && (choiceSub.title || choiceSub.content || choiceSub.photoDataUrl));
+    const choiceSubmitted = Boolean(choiceSub && (choiceSub.title || choiceSub.content || choiceSub.photoDataUrl || choiceSub.attachment));
 
     // 학생의 모든 기록에서 최초 작성일 / 최근 수정일 집계
     const timestamps = [];
@@ -1248,9 +1248,60 @@
 
     pendingChoicePhotoDataUrl = sub.photoDataUrl || '';
     updateChoicePhotoPreview(pendingChoicePhotoDataUrl);
+    pendingChoiceAttachment = sub.attachment || null;
+    updateChoiceFilePreview(pendingChoiceAttachment);
   }
 
   let pendingChoicePhotoDataUrl = '';
+  let pendingChoiceAttachment = null;
+
+  function formatFileSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  }
+
+  function updateChoiceFilePreview(att) {
+    const box = document.getElementById('choiceFileInfoBox');
+    const rmBtn = document.getElementById('removeChoiceFileBtn');
+    if (att && att.url) {
+      box.hidden = false;
+      rmBtn.hidden = false;
+      box.innerHTML = `<span class="badge-soft" style="background:#FFF;border:1px solid #C5DFF0;">📄 ${escapeHtml(att.name)} (${formatFileSize(att.size)})</span> <a href="${escapeHtml(att.url)}" target="_blank" rel="noopener" style="font-weight:700;color:#254E70;margin-left:6px;">다운로드</a>`;
+    } else {
+      box.hidden = true;
+      box.innerHTML = '';
+      rmBtn.hidden = true;
+    }
+  }
+
+  async function handleChoiceDocFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('파일 크기는 최대 10MB까지 올릴 수 있어요!');
+      event.target.value = '';
+      return;
+    }
+    const st = getActiveStudent();
+    if (!st) return;
+    if (!cloudConnected || !SB || typeof SB.uploadChoiceFile !== 'function') {
+      showToast('⚠️ 문서 파일 업로드는 인터넷(Supabase) 연결 상태에서 이용할 수 있어요.');
+      event.target.value = '';
+      return;
+    }
+    try {
+      showToast('📤 파일을 올리는 중입니다...');
+      const uploaded = await SB.uploadChoiceFile(rootState.activeClassId, st.id, file);
+      pendingChoiceAttachment = uploaded;
+      updateChoiceFilePreview(uploaded);
+      showToast(`📄 「${file.name}」 업로드 완료! 아래 ‘제출 저장하기’를 눌러 주세요.`);
+    } catch (err) {
+      console.error('문서 파일 업로드 오류:', err);
+      showToast('⚠️ 파일 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      event.target.value = '';
+    }
+  }
 
   function updateChoicePhotoPreview(dataUrl) {
     const wrap = document.getElementById('choicePhotoPreviewWrap');
@@ -1316,22 +1367,26 @@
     const title = document.getElementById('choiceSubmitTitle').value.trim();
     const content = document.getElementById('choiceSubmitContent').value.trim();
 
-    if (!title && !content && !pendingChoicePhotoDataUrl) {
-      showToast('제출 제목이나 내용, 또는 사진을 입력해 주세요!');
+    if (!title && !content && !pendingChoicePhotoDataUrl && !pendingChoiceAttachment) {
+      showToast('제출 제목이나 내용, 사진, 또는 파일을 입력해 주세요!');
       return;
     }
     if (checked) st.plan.choiceTask.type = checked.value;
     if (detail) st.plan.choiceTask.detail = detail;
     if (!st.plan.choiceTask.submission) {
-      st.plan.choiceTask.submission = { title: '', content: '', photoDataUrl: '', createdAt: null, updatedAt: null, editCount: 0 };
+      st.plan.choiceTask.submission = { title: '', content: '', photoDataUrl: '', attachment: null, createdAt: null, updatedAt: null, editCount: 0 };
     }
     const sub = st.plan.choiceTask.submission;
     sub.title = title;
     sub.content = content;
     sub.photoDataUrl = pendingChoicePhotoDataUrl;
+    sub.attachment = pendingChoiceAttachment;
     const action = touchMeta(sub);
 
-    pushActivity(st, '선택과제제출', action, `「${title || '선택 과제'}」 제출${pendingChoicePhotoDataUrl ? ' (사진 첨부 📷)' : ''}`);
+    const extras = [];
+    if (pendingChoicePhotoDataUrl) extras.push('사진 📷');
+    if (pendingChoiceAttachment) extras.push(`파일 📎 ${pendingChoiceAttachment.name}`);
+    pushActivity(st, '선택과제제출', action, `「${title || '선택 과제'}」 제출${extras.length ? ` (${extras.join(', ')})` : ''}`);
     saveState();
     syncStudentToCloud(st);
     renderStudentWorkspace(st);
@@ -2129,11 +2184,12 @@
       <div class="detail-section">
         <h4>✨ 선택 과제 제출 <span class="timestamp-tag ${isEdited(p.choiceTask && p.choiceTask.submission) ? 'edited' : ''}">${renderTimestampBadge(p.choiceTask && p.choiceTask.submission)}</span></h4>
         ${
-          p.choiceTask && p.choiceTask.submission && (p.choiceTask.submission.title || p.choiceTask.submission.content || p.choiceTask.submission.photoDataUrl)
+          p.choiceTask && p.choiceTask.submission && (p.choiceTask.submission.title || p.choiceTask.submission.content || p.choiceTask.submission.photoDataUrl || p.choiceTask.submission.attachment)
             ? `<div style="font-size:13.5px;">
                  <div><strong>선택 유형:</strong> ${escapeHtml(DATA.choiceTasks.find((c) => c.id === p.choiceTask.type)?.title || '미선택')} ${p.choiceTask.detail ? `(${escapeHtml(p.choiceTask.detail)})` : ''}</div>
                  <div style="margin-top:4px;"><strong>제출 제목:</strong> ${escapeHtml(p.choiceTask.submission.title || '(제목 없음)')}</div>
                  <div style="margin-top:4px;white-space:pre-wrap;color:#3A4956;">${escapeHtml(p.choiceTask.submission.content || '')}</div>
+                 ${p.choiceTask.submission.attachment && p.choiceTask.submission.attachment.url ? `<div style="margin-top:8px;"><a href="${escapeHtml(p.choiceTask.submission.attachment.url)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">📎 ${escapeHtml(p.choiceTask.submission.attachment.name)} 다운로드 (${formatFileSize(p.choiceTask.submission.attachment.size)})</a></div>` : ''}
                  ${p.choiceTask.submission.photoDataUrl ? `<div class="photo-preview-wrap"><img src="${p.choiceTask.submission.photoDataUrl}" alt="학생 제출 사진"></div>` : ''}
                </div>`
             : '<p style="color:#6B7A88;font-size:13px;">아직 선택 과제를 제출하지 않았습니다.</p>'
@@ -2635,6 +2691,12 @@
       pendingChoicePhotoDataUrl = '';
       document.getElementById('choiceSubmitPhotoInput').value = '';
       updateChoicePhotoPreview('');
+    };
+    document.getElementById('choiceSubmitFileInput').onchange = handleChoiceDocFileSelect;
+    document.getElementById('removeChoiceFileBtn').onclick = () => {
+      pendingChoiceAttachment = null;
+      document.getElementById('choiceSubmitFileInput').value = '';
+      updateChoiceFilePreview(null);
     };
     document.getElementById('submitChoiceWorkBtn').onclick = submitChoiceWork;
     document.getElementById('saveBucketBtn').onclick = saveBucketList;

@@ -194,6 +194,26 @@
       .subscribe();
   }
 
+  async function uploadChoiceFile(classId, studentId, file) {
+    const sb = initClient();
+    if (!sb) throw new Error('Supabase 미연결');
+    const extMatch = String(file.name || '').match(/\.([a-zA-Z0-9]+)$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : 'bin';
+    const safePath = `${classId}/${studentId}/${Date.now()}.${ext}`;
+    const { error } = await sb.storage
+      .from('choice-uploads')
+      .upload(safePath, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+    if (error) throw error;
+    const { data } = sb.storage.from('choice-uploads').getPublicUrl(safePath);
+    return {
+      name: file.name,
+      url: data.publicUrl,
+      path: safePath,
+      size: file.size,
+      ext
+    };
+  }
+
   window.WINTER_SB = {
     isReady,
     fetchClasses,
@@ -204,6 +224,7 @@
     replaceClassStudents,
     insertStudentsBatch,
     insertActivityLog,
-    subscribeClassRealtime
+    subscribeClassRealtime,
+    uploadChoiceFile
   };
 })();

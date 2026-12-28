@@ -201,6 +201,14 @@
                 <img id="choicePhotoPreview" alt="선택 과제 첨부 사진 미리보기">
               </div>
             </div>
+            <div class="form-group">
+              <label for="choiceSubmitFileInput">📎 한글(.hwp/.hwpx) · PDF · PPT · 워드 파일 첨부 (선택, 최대 10MB)</label>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="file" id="choiceSubmitFileInput" accept=".hwp,.hwpx,.pdf,.ppt,.pptx,.doc,.docx" style="max-width:260px;padding:6px;">
+                <button type="button" class="btn btn-danger-outline btn-sm" id="removeChoiceFileBtn" hidden>파일 지우기</button>
+              </div>
+              <div id="choiceFileInfoBox" style="margin-top:6px;font-size:13px;" hidden></div>
+            </div>
             <button type="button" class="btn btn-coral" id="submitChoiceWorkBtn" style="width:100%;">✅ 선택 과제 제출 / 수정 저장하기</button>
           </div>
         </div>
@@ -689,11 +697,11 @@
   <div class="toast" id="toastEl" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <script src="supabase-client.js?v=20261228b"></script>
+  <script src="supabase-client.js?v=20261228i"></script>
   <script src="data.js?v=20261228b"></script>
-  <script src="export-print.js?v=20261228h"></script>
+  <script src="export-print.js?v=20261228i"></script>
   <script src="quiz-bank.js?v=20261228f"></script>
   <script src="stairs-game.js?v=20261228g"></script>
-  <script src="app.js?v=20261228h"></script>
+  <script src="app.js?v=20261228i"></script>
 </body>
 </html>
