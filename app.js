@@ -42,6 +42,33 @@
     return `${yyyy}-${mm}-${dd}`;
   }
 
+  function diffDaysFromToday(ymd) {
+    // 오늘 날짜 - 대상 날짜 (일 단위). 0=오늘, 3=3일 전, 4=4일 전(기한 초과), 음수=미래
+    const [ty, tm, td] = todayLocalYmd().split('-').map(Number);
+    const [y, m, d] = String(ymd || '').split('-').map(Number);
+    if (!y || !m || !d) return 0;
+    const todayUtc = Date.UTC(ty, tm - 1, td);
+    const targetUtc = Date.UTC(y, m - 1, d);
+    return Math.floor((todayUtc - targetUtc) / 86400000);
+  }
+
+  function getHabitDatePolicy(dateKey, hasExistingLog) {
+    const diff = diffDaysFromToday(dateKey);
+    const today = todayLocalYmd();
+    // 1) 해당 날짜로부터 3일이 지난 경우: 신규 작성 불가, 기존 기록 수정만 가능
+    if (diff > 3) {
+      if (hasExistingLog) {
+        return { allowed: true, mode: 'edit_only', reason: '3일이 지난 날짜예요. 이미 쓴 기록의 수정만 가능합니다.' };
+      }
+      return { allowed: false, mode: 'expired', reason: '해당 날짜로부터 3일이 지나 새로 기록할 수 없어요. 매일 꾸준히 기록해 보아요!' };
+    }
+    // 2) 방학 시작(2027-01-01) 이후에는 아직 오지 않은 미래 날짜 미리 체크 차단
+    if (today >= '2027-01-01' && diff < 0 && !hasExistingLog) {
+      return { allowed: false, mode: 'future', reason: '아직 오지 않은 날짜예요! 그날이 되면 실천하고 기록해 보아요 ❄️' };
+    }
+    return { allowed: true, mode: 'normal', reason: '' };
+  }
+
   function sanitizeCsvCell(val) {
     const str = String(val ?? '');
     const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
@@ -1335,17 +1362,19 @@
             }
 
             const log = habitLogs[cell.key];
+            const policy = getHabitDatePolicy(cell.key, Boolean(log));
             const headClass = cell.isRed ? 'red' : cell.isSat ? 'sat' : '';
+            const lockedClass = !policy.allowed ? 'locked' : '';
             return `
               <td>
-                <button type="button" class="cal-day-btn ${log ? 'has-log' : ''}" data-habit-date="${cell.key}" data-habit-label="${cell.label}">
+                <button type="button" class="cal-day-btn ${log ? 'has-log' : ''} ${lockedClass}" data-habit-date="${cell.key}" data-habit-label="${cell.label}">
                   <div class="cal-day-head ${headClass}">
                     <span>${cell.label}</span>
-                    <span class="cal-circle ${log && log.completed ? 'done' : ''}">${log && log.completed ? '◯' : ''}</span>
+                    <span class="cal-circle ${log && log.completed ? 'done' : ''}">${log && log.completed ? '◯' : !policy.allowed && policy.mode === 'expired' ? '🔒' : ''}</span>
                   </div>
                   ${cell.holiday ? `<span class="cal-holiday ${cell.isBlue ? 'blue' : ''}">${cell.holiday}</span>` : ''}
                   ${log ? `<div class="cal-preview">${escapeHtml(log.content)}</div>` : ''}
-                  ${log ? `<div class="cal-stamp">${isEdited(log) ? `수정 ${formatShortDate(log.updatedAt)}` : `작성 ${formatShortDate(log.createdAt)}`}</div>` : ''}
+                  ${log ? `<div class="cal-stamp">${isEdited(log) ? `수정 ${formatShortDate(log.updatedAt)}` : `작성 ${formatShortDate(log.createdAt)}`}</div>` : !policy.allowed && policy.mode === 'expired' ? `<div class="cal-lock-tag">기한 마감</div>` : ''}
                 </button>
               </td>
             `;
@@ -1375,6 +1404,12 @@
     const st = getActiveStudent();
     if (!st) return;
     const log = st.plan.habitLogs[dateKey];
+    const policy = getHabitDatePolicy(dateKey, Boolean(log));
+    if (!policy.allowed) {
+      showToast(`🔒 ${policy.reason}`);
+      return;
+    }
+
     document.getElementById('habitDateKey').value = dateKey;
     document.getElementById('habitModalTitle').textContent = `📅 ${label} (${dateKey}) 습관 기록`;
     document.getElementById('habitCompletedCheck').checked = log ? log.completed : true;
@@ -1387,6 +1422,7 @@
       metaEl.innerHTML = `
         <div><strong>최초 작성일시:</strong> ${formatDateTime(log.createdAt)}</div>
         <div><strong>최종 수정일시:</strong> ${isEdited(log) ? `${formatDateTime(log.updatedAt)} (${log.editCount}회 수정)` : '수정 이력 없음'}</div>
+        ${policy.mode === 'edit_only' ? `<div style="color:#9A5B13;margin-top:4px;"><strong>※ ${escapeHtml(policy.reason)}</strong></div>` : ''}
       `;
       delBtn.hidden = false;
     } else {
@@ -1404,6 +1440,14 @@
     const dateKey = document.getElementById('habitDateKey').value;
     const completed = document.getElementById('habitCompletedCheck').checked;
     const content = document.getElementById('habitContentInput').value.trim();
+
+    const hasExisting = Boolean(st.plan.habitLogs[dateKey]);
+    const policy = getHabitDatePolicy(dateKey, hasExisting);
+    if (!policy.allowed) {
+      showToast(`🔒 ${policy.reason}`);
+      closeModal('habitModal');
+      return;
+    }
 
     if (!content && !completed) {
       showToast('실천 표시나 활동 내역을 입력해 주세요!');
@@ -1428,7 +1472,10 @@
     const st = getActiveStudent();
     if (!st) return;
     const dateKey = document.getElementById('habitDateKey').value;
-    if (!confirm(`${dateKey} 습관 기록을 정말 지울까요?`)) {
+    const warnMsg = diffDaysFromToday(dateKey) > 3
+      ? `${dateKey} 기록을 정말 지울까요?\n(3일이 지난 날짜라 지우면 다시 새로 작성할 수 없어요!)`
+      : `${dateKey} 습관 기록을 정말 지울까요?`;
+    if (!confirm(warnMsg)) {
       return;
     }
     delete st.plan.habitLogs[dateKey];

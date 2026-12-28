@@ -1669,3 +1669,21 @@ input:focus, textarea:focus {
 .file-upload-label {
   cursor: pointer;
 }
+
+/* 습관 달력 기한 만료(3일 경과) 잠금 표시 */
+.cal-day-btn.locked {
+  background: #F4F6F8;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.cal-day-btn.locked:hover {
+  background: #F4F6F8;
+}
+
+.cal-lock-tag {
+  margin-top: auto;
+  font-size: 10px;
+  color: #8C9AA6;
+  font-weight: 600;
+}
