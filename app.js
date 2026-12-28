@@ -1243,8 +1243,11 @@
     document.getElementById('choiceSubmitTitle').value = sub.title || '';
     document.getElementById('choiceSubmitContent').value = sub.content || '';
     const subStamp = document.getElementById('choiceSubmitTimestamp');
+    const isSubmitted = Boolean(sub.createdAt || sub.title || sub.content || sub.photoDataUrl || sub.attachment);
     subStamp.textContent = sub.createdAt ? `✅ 제출 완료 · ${renderTimestampBadge(sub)}` : '미제출';
     subStamp.className = 'timestamp-tag' + (isEdited(sub) ? ' edited' : '');
+    const cancelBtn = document.getElementById('cancelChoiceSubmitBtn');
+    if (cancelBtn) cancelBtn.hidden = !isSubmitted;
 
     pendingChoicePhotoDataUrl = sub.photoDataUrl || '';
     updateChoicePhotoPreview(pendingChoicePhotoDataUrl);
@@ -1395,6 +1398,38 @@
     syncStudentToCloud(st);
     renderStudentWorkspace(st);
     showToast(`선택 과제가 ${action === '수정' ? '수정 저장' : '제출'}되었어요! 🎉`);
+  }
+
+  function cancelChoiceSubmission() {
+    const st = getActiveStudent();
+    if (!st) return;
+    if (!confirm('제출한 선택 과제(제목·내용·사진·첨부 파일)를 모두 삭제하고 미제출 상태로 되돌릴까요?')) {
+      return;
+    }
+    const oldPath =
+      (st.plan.choiceTask && st.plan.choiceTask.submission && st.plan.choiceTask.submission.attachment && st.plan.choiceTask.submission.attachment.path) ||
+      (pendingChoiceAttachment && pendingChoiceAttachment.path);
+    if (oldPath && cloudConnected && SB && typeof SB.deleteChoiceFile === 'function') {
+      SB.deleteChoiceFile(oldPath).catch(() => {});
+    }
+    st.plan.choiceTask.submission = {
+      title: '',
+      content: '',
+      photoDataUrl: '',
+      attachment: null,
+      createdAt: null,
+      updatedAt: null,
+      editCount: 0
+    };
+    pendingChoicePhotoDataUrl = '';
+    pendingChoiceAttachment = null;
+    document.getElementById('choiceSubmitPhotoInput').value = '';
+    document.getElementById('choiceSubmitFileInput').value = '';
+    pushActivity(st, '선택과제제출', '수정', '선택 과제 제출 취소 (미제출 상태로 되돌림)');
+    saveState();
+    syncStudentToCloud(st);
+    renderStudentWorkspace(st);
+    showToast('선택 과제 제출을 취소하고 미제출 상태로 되돌렸어요.');
   }
 
   function saveChoiceTask() {
@@ -2707,6 +2742,7 @@
       updateChoiceFilePreview(null);
     };
     document.getElementById('submitChoiceWorkBtn').onclick = submitChoiceWork;
+    document.getElementById('cancelChoiceSubmitBtn').onclick = cancelChoiceSubmission;
     document.getElementById('saveBucketBtn').onclick = saveBucketList;
     document.getElementById('openReadingModalBtn').onclick = () => openReadingModal(null, '');
     document.getElementById('readingThoughtInput').oninput = updateReadingCharMeter;
