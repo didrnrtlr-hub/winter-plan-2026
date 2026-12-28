@@ -131,7 +131,7 @@
       safetyChecks: { items: {}, createdAt: null, updatedAt: null, editCount: 0 },
       safetyPledge: { signedName: '', createdAt: null, updatedAt: null, editCount: 0 },
       teacherCheers: [],
-      game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {} }
+      game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {}, quizTicketsByDate: {} }
     };
   }
 
@@ -155,7 +155,8 @@
       game: {
         ...base.game,
         ...(raw.game || {}),
-        playsByDate: { ...((raw.game && raw.game.playsByDate) || {}) }
+        playsByDate: { ...((raw.game && raw.game.playsByDate) || {}) },
+        quizTicketsByDate: { ...((raw.game && raw.game.quizTicketsByDate) || {}) }
       }
     };
   }
@@ -177,10 +178,11 @@
     const hasReadingToday = (p.readingLogs || []).some(
       (r) => r.date === today || isSameLocalDay(r.createdAt, today)
     );
-    const earned = (hasHabitToday ? 2 : 0) + (hasReadingToday ? 2 : 0);
+    const quizTicketsToday = Math.min(2, (p.game && p.game.quizTicketsByDate && p.game.quizTicketsByDate[today]) || 0);
+    const earned = (hasHabitToday ? 2 : 0) + (hasReadingToday ? 2 : 0) + quizTicketsToday;
     const used = (p.game && p.game.playsByDate && p.game.playsByDate[today]) || 0;
     const remaining = Math.max(0, earned - used);
-    return { today, hasHabitToday, hasReadingToday, earned, used, remaining };
+    return { today, hasHabitToday, hasReadingToday, quizTicketsToday, earned, used, remaining };
   }
 
   function setSyncPill(connected, label) {
@@ -959,24 +961,31 @@
     if (banner) {
       banner.innerHTML = `
         <div>
-          <strong>🎟️ 오늘의 보너스 게임 티켓</strong>
+          <strong>🎟️ 오늘의 보너스 게임 티켓 (하루 최대 6장)</strong>
           <div style="font-size:12.5px;color:#5B6B79;margin-top:2px;">
-            오늘 습관 달력 기록 ${t.hasHabitToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'} ·
-            오늘 독서록 기록 ${t.hasReadingToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'}
-            (하루 최대 4장)
+            습관 달력 ${t.hasHabitToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'} ·
+            독서록 ${t.hasReadingToday ? '완료 (+2장 ✅)' : '미완료 (+2장)'} ·
+            4학년 퀴즈 <strong>${t.quizTicketsToday}/2장</strong>
           </div>
         </div>
-        <span class="ticket-count-pill">남은 티켓: ${t.remaining}장</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn ${t.quizTicketsToday >= 2 ? 'btn-outline' : 'btn-mint'} btn-sm" id="openTicketQuizBtn">
+            ${t.quizTicketsToday >= 2 ? '✅ 퀴즈 티켓 2/2 완료' : `🧠 4학년 퀴즈로 티켓 얻기 (${t.quizTicketsToday}/2)`}
+          </button>
+          <span class="ticket-count-pill">남은 티켓: ${t.remaining}장</span>
+        </div>
       `;
+      const qBtn = document.getElementById('openTicketQuizBtn');
+      if (qBtn) qBtn.onclick = openTicketQuizModal;
     }
 
     const startBtn = document.getElementById('gameStartBtn');
     const retryBtn = document.getElementById('gameRetryBtn');
     if (startBtn) {
-      startBtn.textContent = t.remaining > 0 ? `🎟️ 티켓 1장으로 출발하기! (남은 ${t.remaining}장)` : '🔒 오늘 기록을 먼저 작성하면 티켓이 열려요!';
+      startBtn.textContent = t.remaining > 0 ? `🎟️ 티켓 1장으로 출발하기! (남은 ${t.remaining}장)` : '🔒 기록이나 퀴즈로 티켓을 얻어 보세요!';
     }
     if (retryBtn) {
-      retryBtn.textContent = t.remaining > 0 ? `🔄 티켓으로 다시 도전하기 (남은 ${t.remaining}장)` : '🔒 오늘 티켓을 모두 사용했어요!';
+      retryBtn.textContent = t.remaining > 0 ? `🔄 티켓으로 다시 도전하기 (남은 ${t.remaining}장)` : '🔒 오늘 남은 티켓이 없어요!';
     }
 
     if (window.WINTER_STAIRS_GAME) {
@@ -986,7 +995,7 @@
           if (!cur) return false;
           const info = getTodayGameTicketInfo(cur);
           if (info.remaining <= 0) {
-            showToast('🎟️ 오늘 습관 달력(+2장)이나 독서록(+2장)을 먼저 기록하면 보너스 티켓(하루 최대 4장)이 열려요!');
+            showToast('🎟️ 습관 달력(+2장), 독서록(+2장), 또는 4학년 퀴즈(최대 2장)로 티켓을 얻어 보세요!');
             return false;
           }
           return true;
@@ -1025,6 +1034,114 @@
         }
       });
     }
+  }
+
+  function openTicketQuizModal() {
+    const st = getActiveStudent();
+    if (!st) return;
+    const info = getTodayGameTicketInfo(st);
+    if (info.quizTicketsToday >= 2) {
+      showToast('오늘 퀴즈로 얻을 수 있는 티켓 2장을 모두 받았어요! 내일 다시 도전해요 😊');
+      return;
+    }
+
+    const bank = window.WINTER_STAIRS_GAME && window.WINTER_STAIRS_GAME.getQuizBank ? window.WINTER_STAIRS_GAME.getQuizBank() : [];
+    if (bank.length < 5) return;
+
+    // 5문제 무작위 추출
+    const shuffled = [...bank].sort(() => Math.random() - 0.5).slice(0, 5);
+    let idx = 0;
+    let correctCount = 0;
+    const bodyEl = document.getElementById('ticketQuizBody');
+
+    function renderStep() {
+      if (idx >= 5) {
+        const passed = correctCount >= 3;
+        if (passed) {
+          if (!st.plan.game) st.plan.game = { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {}, quizTicketsByDate: {} };
+          if (!st.plan.game.quizTicketsByDate) st.plan.game.quizTicketsByDate = {};
+          const today = todayLocalYmd();
+          const curCnt = st.plan.game.quizTicketsByDate[today] || 0;
+          if (curCnt < 2) {
+            st.plan.game.quizTicketsByDate[today] = curCnt + 1;
+          }
+          st.plan.game.quizSolved = (st.plan.game.quizSolved || 0) + correctCount;
+          pushActivity(st, '퀴즈티켓', '최초 작성', `4학년 퀴즈 5문제 중 ${correctCount}개 정답 → 게임 티켓 +1장 획득!`);
+          saveState();
+          syncStudentToCloud(st);
+          renderGameTab(st);
+        }
+
+        const updatedInfo = getTodayGameTicketInfo(st);
+        bodyEl.innerHTML = `
+          <div style="text-align:center;padding:10px 4px;">
+            <div style="font-size:44px;margin-bottom:6px;">${passed ? '🎉' : '💪'}</div>
+            <h4 style="font-family:'Jua',sans-serif;font-size:22px;color:${passed ? '#2E7D6B' : '#C85A5A'};margin-bottom:6px;">
+              ${passed ? '축하해요! 티켓 +1장 획득!' : '아쉬워요! 조금만 더 힘내 볼까요?'}
+            </h4>
+            <p style="font-size:14.5px;margin-bottom:14px;">
+              5문제 중 <strong>${correctCount}문제</strong>를 맞췄어요! (3문제 이상 정답 시 티켓 +1장)
+            </p>
+            <div class="badge-soft" style="margin-bottom:16px;">오늘 퀴즈 티켓: ${updatedInfo.quizTicketsToday} / 2장 · 남은 총 티켓: ${updatedInfo.remaining}장</div>
+            <div style="display:flex;gap:8px;justify-content:center;">
+              ${updatedInfo.quizTicketsToday < 2 ? `<button type="button" class="btn btn-mint" id="retryTicketQuizBtn">🔄 새 5문제 다시 도전</button>` : ''}
+              <button type="button" class="btn btn-primary" id="closeTicketQuizDoneBtn">확인</button>
+            </div>
+          </div>
+        `;
+        const retryBtn = document.getElementById('retryTicketQuizBtn');
+        if (retryBtn) retryBtn.onclick = openTicketQuizModal;
+        document.getElementById('closeTicketQuizDoneBtn').onclick = () => closeModal('ticketQuizModal');
+        return;
+      }
+
+      const q = shuffled[idx];
+      bodyEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span class="quiz-subject-badge" style="margin-bottom:0;">${escapeHtml(q.sub)}</span>
+          <span style="font-size:12.5px;font-weight:700;color:#5B6B79;">문제 ${idx + 1} / 5 · 현재 정답 ${correctCount}개</span>
+        </div>
+        <div class="quiz-question">${escapeHtml(q.q)}</div>
+        <div class="quiz-options" id="ticketQuizOpts">
+          ${q.opts.map((o, i) => `<button type="button" class="quiz-opt-btn" data-topt="${i}">${i + 1}. ${escapeHtml(o)}</button>`).join('')}
+        </div>
+        <div class="quiz-feedback" id="ticketQuizFb" hidden></div>
+        <div style="margin-top:12px;text-align:right;">
+          <button type="button" class="btn btn-primary btn-sm" id="ticketQuizNextBtn" hidden>${idx === 4 ? '결과 보기' : '다음 문제 →'}</button>
+        </div>
+      `;
+
+      let answered = false;
+      bodyEl.querySelectorAll('[data-topt]').forEach((btn) => {
+        btn.onclick = () => {
+          if (answered) return;
+          answered = true;
+          const pick = parseInt(btn.dataset.topt, 10);
+          const ok = pick === q.ans;
+          if (ok) correctCount++;
+
+          bodyEl.querySelectorAll('[data-topt]').forEach((b, i) => {
+            b.disabled = true;
+            if (i === q.ans) b.classList.add('correct');
+            else if (i === pick && !ok) b.classList.add('wrong');
+          });
+
+          const fb = document.getElementById('ticketQuizFb');
+          fb.hidden = false;
+          fb.className = `quiz-feedback ${ok ? 'ok' : 'fail'}`;
+          fb.textContent = ok ? `✅ 정답이에요! ${q.exp}` : `❌ 아쉬워요! 정답은 ${q.ans + 1}번이에요. (${q.exp})`;
+          document.getElementById('ticketQuizNextBtn').hidden = false;
+        };
+      });
+
+      document.getElementById('ticketQuizNextBtn').onclick = () => {
+        idx++;
+        renderStep();
+      };
+    }
+
+    renderStep();
+    document.getElementById('ticketQuizModal').hidden = false;
   }
 
   function renderStudentCheers(st) {
