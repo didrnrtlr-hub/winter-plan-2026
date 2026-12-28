@@ -1045,11 +1045,10 @@
       return;
     }
 
-    const bank = window.WINTER_STAIRS_GAME && window.WINTER_STAIRS_GAME.getQuizBank ? window.WINTER_STAIRS_GAME.getQuizBank() : [];
-    if (bank.length < 5) return;
+    if (!window.WINTER_QUIZ || typeof window.WINTER_QUIZ.drawSet !== 'function') return;
 
-    // 5문제 무작위 추출
-    const shuffled = [...bank].sort(() => Math.random() - 0.5).slice(0, 5);
+    // 100문제 중복 방지 덱 + 동적 수학 문제에서 5문제 추출
+    const shuffled = window.WINTER_QUIZ.drawSet(5);
     let idx = 0;
     let correctCount = 0;
     const bodyEl = document.getElementById('ticketQuizBody');
