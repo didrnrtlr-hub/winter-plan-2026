@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261228">
+<link rel="stylesheet" href="styles.css?v=20261228b">
 </head>
 <body>
   <!-- 상단 네비게이션 -->
@@ -361,10 +361,14 @@
               </button>
             </div>
 
-            <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+            <div style="display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;margin-top:8px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="gameBgmToggle" checked>
+                <strong>🎵 배경음악(BGM)</strong>
+              </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
                 <input type="checkbox" id="gameSoundToggle" checked>
-                <strong>🔊 효과음 켜기</strong>
+                <strong>🔊 효과음</strong>
               </label>
             </div>
           </div>
@@ -648,10 +652,10 @@
   <div class="toast" id="toastEl" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <script src="supabase-client.js?v=20261228"></script>
-  <script src="data.js?v=20261228"></script>
-  <script src="export-print.js?v=20261228"></script>
-  <script src="stairs-game.js?v=20261228"></script>
-  <script src="app.js?v=20261228"></script>
+  <script src="supabase-client.js?v=20261228b"></script>
+  <script src="data.js?v=20261228b"></script>
+  <script src="export-print.js?v=20261228b"></script>
+  <script src="stairs-game.js?v=20261228b"></script>
+  <script src="app.js?v=20261228b"></script>
 </body>
 </html>

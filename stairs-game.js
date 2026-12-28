@@ -35,9 +35,91 @@
   ];
 
   let initialized = false;
-  let canvas, ctx, floorText, gaugeFill, reviveBadge, startOverlay, quizOverlay, resultOverlay, leftBtn, rightBtn, soundToggle;
+  let canvas, ctx, floorText, gaugeFill, reviveBadge, startOverlay, quizOverlay, resultOverlay, leftBtn, rightBtn, soundToggle, bgmToggle;
   let audioCtx = null;
+  let bgmTimer = null;
+  let bgmStep = 0;
   let callbacks = { canStart: () => true, onConsumeTicket: () => {}, onFinish: () => {} };
+
+  // 경쾌한 겨울 오르골·칩튠 오리지널 멜로디 (C장조, 8분음표 기준)
+  const BGM_MELODY = [
+    523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+    523.25, 587.33, 659.25, 783.99, 659.25, 0, 587.33, 0,
+    523.25, 659.25, 783.99, 1046.5, 987.77, 880.0, 783.99, 659.25,
+    587.33, 659.25, 783.99, 587.33, 523.25, 0, 0, 0
+  ];
+  const BGM_BASS = [
+    261.63, 0, 196.0, 0, 220.0, 0, 196.0, 0,
+    174.61, 0, 196.0, 0, 261.63, 0, 196.0, 0,
+    261.63, 0, 246.94, 0, 220.0, 0, 196.0, 0,
+    174.61, 0, 196.0, 0, 261.63, 0, 196.0, 0
+  ];
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function startBgm() {
+    stopBgm();
+    if (!bgmToggle || !bgmToggle.checked) return;
+    bgmStep = 0;
+    const stepMs = 195; // 밝고 통통 튀는 겨울 리듬 (~154 BPM)
+    bgmTimer = setInterval(() => {
+      if (!running || !bgmToggle || !bgmToggle.checked) {
+        stopBgm();
+        return;
+      }
+      // 다른 탭으로 이동하면 자동 정지
+      const gameTab = document.getElementById('tab-game');
+      if (gameTab && !gameTab.classList.contains('active')) {
+        stopBgm();
+        return;
+      }
+      try {
+        const ac = ensureAudio();
+        const now = ac.currentTime;
+        const volScale = quizActive ? 0.35 : 1.0; // 퀴즈 풀 때는 배경음 부드럽게 낮춤
+
+        const mel = BGM_MELODY[bgmStep % BGM_MELODY.length];
+        if (mel > 0) {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(mel, now);
+          g.gain.setValueAtTime(0.055 * volScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+
+        const bass = BGM_BASS[bgmStep % BGM_BASS.length];
+        if (bass > 0) {
+          const oscB = ac.createOscillator();
+          const gB = ac.createGain();
+          oscB.type = 'sine';
+          oscB.frequency.setValueAtTime(bass, now);
+          gB.gain.setValueAtTime(0.04 * volScale, now);
+          gB.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          oscB.connect(gB);
+          gB.connect(ac.destination);
+          oscB.start(now);
+          oscB.stop(now + 0.22);
+        }
+      } catch (e) {}
+      bgmStep++;
+    }, stepMs);
+  }
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
 
   let bgSnow = [];
   let stairs = [];
@@ -116,6 +198,7 @@
     quizOverlay.hidden = true;
     resultOverlay.hidden = true;
     lastTs = performance.now();
+    startBgm();
   }
 
   function triggerReviveQuiz(reasonTitle) {
@@ -242,6 +325,7 @@
   function finishGame(reasonTitle) {
     if (!running) return;
     running = false;
+    stopBgm();
     document.getElementById('gameOverTitle').textContent = reasonTitle;
     document.getElementById('gameFinalFloor').textContent = `${player.idx}층`;
     document.getElementById('gameOverSub').textContent =
@@ -409,6 +493,13 @@
     leftBtn = document.getElementById('gameLeftBtn');
     rightBtn = document.getElementById('gameRightBtn');
     soundToggle = document.getElementById('gameSoundToggle');
+    bgmToggle = document.getElementById('gameBgmToggle');
+    if (bgmToggle) {
+      bgmToggle.onchange = () => {
+        if (bgmToggle.checked && running) startBgm();
+        else stopBgm();
+      };
+    }
 
     bgSnow = Array.from({ length: 34 }, () => ({
       x: Math.random() * canvas.width,
@@ -449,6 +540,7 @@
   function resetToIdle() {
     running = false;
     quizActive = false;
+    stopBgm();
     if (startOverlay) startOverlay.hidden = false;
     if (quizOverlay) quizOverlay.hidden = true;
     if (resultOverlay) resultOverlay.hidden = true;
