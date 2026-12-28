@@ -148,12 +148,20 @@
           </div>
           <div class="box coral-box">
             <div class="box-head">
-              <div class="box-title">✨ 선택 과제</div>
-              <div class="stamp">${esc(fmtStamp(choice))}</div>
+              <div class="box-title">✨ 선택 과제 및 제출물</div>
+              <div class="stamp">${esc(fmtStamp((choice && choice.submission && choice.submission.createdAt) ? choice.submission : choice))}</div>
             </div>
-            <div style="font-size:9.5pt;">
-              <div><strong>선택 항목:</strong> ${esc(choiceTitle)}</div>
-              <div style="margin-top:4px;"><strong>나의 주제/계획:</strong> ${esc(choice.detail || '(미작성)')}</div>
+            <div style="font-size:9.2pt;">
+              <div><strong>선택 항목:</strong> ${esc(choiceTitle)} ${choice.detail ? `(${esc(choice.detail)})` : ''}</div>
+              ${
+                choice.submission && (choice.submission.title || choice.submission.content || choice.submission.photoDataUrl)
+                  ? `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed #F2C9C5;">
+                       <div><strong>제출 제목:</strong> ${esc(choice.submission.title || '(제목 없음)')}</div>
+                       <div style="margin-top:3px;white-space:pre-wrap;">${esc(choice.submission.content || '')}</div>
+                       ${choice.submission.photoDataUrl ? `<div style="margin-top:6px;text-align:center;"><img src="${choice.submission.photoDataUrl}" alt="선택 과제 첨부 사진" style="max-width:100%;max-height:150px;border-radius:6px;border:1px solid #F2C9C5;"></div>` : ''}
+                     </div>`
+                  : '<div style="margin-top:4px;color:#8C9AA6;">제출물: 미제출</div>'
+              }
             </div>
           </div>
         </div>

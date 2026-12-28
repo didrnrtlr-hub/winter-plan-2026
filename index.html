@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261228g">
+<link rel="stylesheet" href="styles.css?v=20261228h">
 </head>
 <body>
   <!-- 상단 네비게이션 -->
@@ -176,7 +176,32 @@
               <label for="choiceProjectDetail">나의 선택 주제 / 간단 계획</label>
               <input type="text" id="choiceProjectDetail" placeholder="예: 온작품읽기 - 꽃들에게 희망을 / 가족 눈썰매장 추억 일기">
             </div>
-            <button type="button" class="btn btn-coral btn-sm" id="saveChoiceTaskBtn" style="margin-top: 8px;">선택 과제 저장</button>
+            <button type="button" class="btn btn-coral btn-sm" id="saveChoiceTaskBtn" style="margin-top: 4px;">선택 주제 저장</button>
+
+            <hr class="divider" style="margin: 16px 0 12px;">
+            <div class="card-head-row" style="margin-bottom:8px;">
+              <strong style="font-size:15px;color:#9E3B3B;">📤 선택 과제 제출하기</strong>
+              <span class="timestamp-tag" id="choiceSubmitTimestamp">미제출</span>
+            </div>
+            <div class="form-group">
+              <label for="choiceSubmitTitle">제출 제목</label>
+              <input type="text" id="choiceSubmitTitle" placeholder="예: 세종대왕 탐구 보고서 / 가족과 눈썰매장 간 날">
+            </div>
+            <div class="form-group">
+              <label for="choiceSubmitContent">과제 내용 · 탐구 결과 · 느낀 점</label>
+              <textarea id="choiceSubmitContent" rows="4" placeholder="프로젝트로 알아본 내용이나 가장 즐거웠던 순간을 자유롭게 적어 주세요!"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="choiceSubmitPhotoInput">📷 사진 · 그림 첨부 (선택, 자동 용량 압축)</label>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="file" id="choiceSubmitPhotoInput" accept="image/*" style="max-width:240px;padding:6px;">
+                <button type="button" class="btn btn-danger-outline btn-sm" id="removeChoicePhotoBtn" hidden>사진 지우기</button>
+              </div>
+              <div id="choicePhotoPreviewWrap" class="photo-preview-wrap" hidden>
+                <img id="choicePhotoPreview" alt="선택 과제 첨부 사진 미리보기">
+              </div>
+            </div>
+            <button type="button" class="btn btn-coral" id="submitChoiceWorkBtn" style="width:100%;">✅ 선택 과제 제출 / 수정 저장하기</button>
           </div>
         </div>
       </div>
@@ -421,6 +446,7 @@
                   <th>버킷리스트</th>
                   <th>독서</th>
                   <th>습관달력</th>
+                  <th>선택과제</th>
                   <th>안전서약</th>
                   <th>응원</th>
                   <th>최근 기록 · 수정일시</th>
@@ -665,9 +691,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="supabase-client.js?v=20261228b"></script>
   <script src="data.js?v=20261228b"></script>
-  <script src="export-print.js?v=20261228f"></script>
+  <script src="export-print.js?v=20261228h"></script>
   <script src="quiz-bank.js?v=20261228f"></script>
   <script src="stairs-game.js?v=20261228g"></script>
-  <script src="app.js?v=20261228f"></script>
+  <script src="app.js?v=20261228h"></script>
 </body>
 </html>

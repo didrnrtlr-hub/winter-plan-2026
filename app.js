@@ -124,7 +124,14 @@
   function createEmptyPlan() {
     return {
       commonTasks: { items: {}, createdAt: null, updatedAt: null, editCount: 0 },
-      choiceTask: { type: '', detail: '', createdAt: null, updatedAt: null, editCount: 0 },
+      choiceTask: {
+        type: '',
+        detail: '',
+        createdAt: null,
+        updatedAt: null,
+        editCount: 0,
+        submission: { title: '', content: '', photoDataUrl: '', createdAt: null, updatedAt: null, editCount: 0 }
+      },
       bucketList: { values: {}, promises: ['', '', ''], createdAt: null, updatedAt: null, editCount: 0 },
       readingLogs: [],
       habitLogs: {},
@@ -140,7 +147,11 @@
     if (!raw || typeof raw !== 'object') return base;
     return {
       commonTasks: { ...base.commonTasks, ...(raw.commonTasks || {}), items: { ...((raw.commonTasks && raw.commonTasks.items) || {}) } },
-      choiceTask: { ...base.choiceTask, ...(raw.choiceTask || {}) },
+      choiceTask: {
+        ...base.choiceTask,
+        ...(raw.choiceTask || {}),
+        submission: { ...base.choiceTask.submission, ...((raw.choiceTask && raw.choiceTask.submission) || {}) }
+      },
       bucketList: {
         ...base.bucketList,
         ...(raw.bucketList || {}),
@@ -661,6 +672,8 @@
     const habitCount = habitEntries.filter((h) => h.completed).length;
     const safetyChecked = Object.values(p.safetyChecks.items || {}).filter(Boolean).length;
     const pledgeDone = Boolean(p.safetyPledge && p.safetyPledge.signedName);
+    const choiceSub = p.choiceTask && p.choiceTask.submission;
+    const choiceSubmitted = Boolean(choiceSub && (choiceSub.title || choiceSub.content || choiceSub.photoDataUrl));
 
     // 학생의 모든 기록에서 최초 작성일 / 최근 수정일 집계
     const timestamps = [];
@@ -669,6 +682,7 @@
     };
     collect(p.commonTasks);
     collect(p.choiceTask);
+    collect(choiceSub);
     collect(p.bucketList);
     collect(p.safetyChecks);
     collect(p.safetyPledge);
@@ -684,7 +698,7 @@
       totalEdits += t.edits;
     });
 
-    return { bucketPct, readingCount, habitCount, safetyChecked, pledgeDone, firstAt, lastAt, totalEdits };
+    return { bucketPct, readingCount, habitCount, safetyChecked, pledgeDone, choiceSubmitted, firstAt, lastAt, totalEdits };
   }
 
   // ---------- 우리 반 독서왕 · 성실왕 · 계단왕 1·2·3위 (동점자 전원 공동 순위 표시) ----------
@@ -1223,6 +1237,105 @@
     const chStamp = document.getElementById('choiceTaskTimestamp');
     chStamp.textContent = renderTimestampBadge(p.choiceTask);
     chStamp.className = 'timestamp-tag' + (isEdited(p.choiceTask) ? ' edited' : '');
+
+    // 선택 과제 제출 영역 렌더링
+    const sub = (p.choiceTask && p.choiceTask.submission) || { title: '', content: '', photoDataUrl: '' };
+    document.getElementById('choiceSubmitTitle').value = sub.title || '';
+    document.getElementById('choiceSubmitContent').value = sub.content || '';
+    const subStamp = document.getElementById('choiceSubmitTimestamp');
+    subStamp.textContent = sub.createdAt ? `✅ 제출 완료 · ${renderTimestampBadge(sub)}` : '미제출';
+    subStamp.className = 'timestamp-tag' + (isEdited(sub) ? ' edited' : '');
+
+    pendingChoicePhotoDataUrl = sub.photoDataUrl || '';
+    updateChoicePhotoPreview(pendingChoicePhotoDataUrl);
+  }
+
+  let pendingChoicePhotoDataUrl = '';
+
+  function updateChoicePhotoPreview(dataUrl) {
+    const wrap = document.getElementById('choicePhotoPreviewWrap');
+    const img = document.getElementById('choicePhotoPreview');
+    const rmBtn = document.getElementById('removeChoicePhotoBtn');
+    if (dataUrl) {
+      img.src = dataUrl;
+      wrap.hidden = false;
+      rmBtn.hidden = false;
+    } else {
+      img.removeAttribute('src');
+      wrap.hidden = true;
+      rmBtn.hidden = true;
+    }
+  }
+
+  function handleChoicePhotoSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('이미지 파일(사진/그림)만 첨부할 수 있어요!');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // 최대 800px · JPEG 0.72로 자동 압축 (약 50~90KB)
+        const maxDim = 800;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        const cctx = cv.getContext('2d');
+        cctx.fillStyle = '#FFFFFF';
+        cctx.fillRect(0, 0, w, h);
+        cctx.drawImage(img, 0, 0, w, h);
+        pendingChoicePhotoDataUrl = cv.toDataURL('image/jpeg', 0.72);
+        updateChoicePhotoPreview(pendingChoicePhotoDataUrl);
+        showToast('사진을 가볍게 압축해 첨부했어요! 아래 ‘제출 저장하기’를 눌러 완료해 주세요 📷');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitChoiceWork() {
+    const st = getActiveStudent();
+    if (!st) return;
+    const checked = document.querySelector('input[name="choiceTaskType"]:checked');
+    const detail = document.getElementById('choiceProjectDetail').value.trim();
+    const title = document.getElementById('choiceSubmitTitle').value.trim();
+    const content = document.getElementById('choiceSubmitContent').value.trim();
+
+    if (!title && !content && !pendingChoicePhotoDataUrl) {
+      showToast('제출 제목이나 내용, 또는 사진을 입력해 주세요!');
+      return;
+    }
+    if (checked) st.plan.choiceTask.type = checked.value;
+    if (detail) st.plan.choiceTask.detail = detail;
+    if (!st.plan.choiceTask.submission) {
+      st.plan.choiceTask.submission = { title: '', content: '', photoDataUrl: '', createdAt: null, updatedAt: null, editCount: 0 };
+    }
+    const sub = st.plan.choiceTask.submission;
+    sub.title = title;
+    sub.content = content;
+    sub.photoDataUrl = pendingChoicePhotoDataUrl;
+    const action = touchMeta(sub);
+
+    pushActivity(st, '선택과제제출', action, `「${title || '선택 과제'}」 제출${pendingChoicePhotoDataUrl ? ' (사진 첨부 📷)' : ''}`);
+    saveState();
+    syncStudentToCloud(st);
+    renderStudentWorkspace(st);
+    showToast(`선택 과제가 ${action === '수정' ? '수정 저장' : '제출'}되었어요! 🎉`);
   }
 
   function saveChoiceTask() {
@@ -1890,6 +2003,7 @@
             <td><span class="badge-soft">${m.bucketPct}%</span></td>
             <td><strong>${m.readingCount}권</strong></td>
             <td><strong>${m.habitCount}일</strong></td>
+            <td>${m.choiceSubmitted ? '<span class="badge-soft" style="background:#FEF1F0;color:#C85A5A;">제출 ✅</span>' : '<span style="color:#8C9AA6;">미제출</span>'}</td>
             <td>${m.pledgeDone ? '<span class="badge-soft" style="background:#ECF8F5;color:#2E7D6B;">완료 ✅</span>' : '<span style="color:#8C9AA6;">미완료</span>'}</td>
             <td>${cheersCount > 0 ? `<span class="badge-soft" style="background:#FEF1F0;color:#C85A5A;">💌 ${cheersCount}</span>` : '<span style="color:#8C9AA6;">-</span>'}</td>
             <td>${timeInfo}</td>
@@ -2010,6 +2124,20 @@
           <button type="button" class="btn btn-coral btn-sm" id="detailSendCheerBtn" style="white-space:nowrap;">응원 보내기</button>
         </div>
         ${cheersHtml}
+      </div>
+
+      <div class="detail-section">
+        <h4>✨ 선택 과제 제출 <span class="timestamp-tag ${isEdited(p.choiceTask && p.choiceTask.submission) ? 'edited' : ''}">${renderTimestampBadge(p.choiceTask && p.choiceTask.submission)}</span></h4>
+        ${
+          p.choiceTask && p.choiceTask.submission && (p.choiceTask.submission.title || p.choiceTask.submission.content || p.choiceTask.submission.photoDataUrl)
+            ? `<div style="font-size:13.5px;">
+                 <div><strong>선택 유형:</strong> ${escapeHtml(DATA.choiceTasks.find((c) => c.id === p.choiceTask.type)?.title || '미선택')} ${p.choiceTask.detail ? `(${escapeHtml(p.choiceTask.detail)})` : ''}</div>
+                 <div style="margin-top:4px;"><strong>제출 제목:</strong> ${escapeHtml(p.choiceTask.submission.title || '(제목 없음)')}</div>
+                 <div style="margin-top:4px;white-space:pre-wrap;color:#3A4956;">${escapeHtml(p.choiceTask.submission.content || '')}</div>
+                 ${p.choiceTask.submission.photoDataUrl ? `<div class="photo-preview-wrap"><img src="${p.choiceTask.submission.photoDataUrl}" alt="학생 제출 사진"></div>` : ''}
+               </div>`
+            : '<p style="color:#6B7A88;font-size:13px;">아직 선택 과제를 제출하지 않았습니다.</p>'
+        }
       </div>
 
       <div class="detail-section">
@@ -2502,6 +2630,13 @@
     });
 
     document.getElementById('saveChoiceTaskBtn').onclick = saveChoiceTask;
+    document.getElementById('choiceSubmitPhotoInput').onchange = handleChoicePhotoSelect;
+    document.getElementById('removeChoicePhotoBtn').onclick = () => {
+      pendingChoicePhotoDataUrl = '';
+      document.getElementById('choiceSubmitPhotoInput').value = '';
+      updateChoicePhotoPreview('');
+    };
+    document.getElementById('submitChoiceWorkBtn').onclick = submitChoiceWork;
     document.getElementById('saveBucketBtn').onclick = saveBucketList;
     document.getElementById('openReadingModalBtn').onclick = () => openReadingModal(null, '');
     document.getElementById('readingThoughtInput').oninput = updateReadingCharMeter;
