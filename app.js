@@ -1284,11 +1284,22 @@
   }
 
   function countMeaningfulChars(str) {
-    return Array.from(String(str || '').replace(/\s+/g, '')).length;
+    // 공백과 한글 단독 자음·모음(ㄱ-ㅎ, ㅏ-ㅣ)은 글자 수에서 제외
+    return Array.from(String(str || '').replace(/[\sㄱ-ㅎㅏ-ㅣ]/g, '')).length;
+  }
+
+  function countHangulSyllables(str) {
+    const matches = String(str || '').match(/[가-힣]/g);
+    return matches ? matches.length : 0;
+  }
+
+  function countJamoChars(str) {
+    const matches = String(str || '').match(/[ㄱ-ㅎㅏ-ㅣ]/g);
+    return matches ? matches.length : 0;
   }
 
   function countUniqueChars(str) {
-    return new Set(Array.from(String(str || '').replace(/\s+/g, ''))).size;
+    return new Set(Array.from(String(str || '').replace(/[\sㄱ-ㅎㅏ-ㅣ]/g, ''))).size;
   }
 
   function isRepetitivePattern(str) {
@@ -1311,10 +1322,15 @@
     badge.textContent = `최소 ${minChars}자 이상`;
     fill.style.width = `${pct}%`;
 
-    if (count >= minChars) {
+    const jamoCount = countJamoChars(val);
+    if (jamoCount > 0 && count < minChars) {
+      fill.classList.remove('ok');
+      text.classList.remove('ok');
+      text.textContent = `유효 글자 ${count} / ${minChars}자 (자음·모음은 글자 수에 포함되지 않아요!)`;
+    } else if (count >= minChars) {
       fill.classList.add('ok');
       text.classList.add('ok');
-      text.textContent = `공백 제외 ${count}자 · 좋아요! 저장할 수 있어요 ✅`;
+      text.textContent = `유효 글자 ${count}자 · 좋아요! 저장할 수 있어요 ✅`;
       err.hidden = true;
     } else {
       fill.classList.remove('ok');
@@ -1380,8 +1396,25 @@
     }
 
     const meaningfulLen = countMeaningfulChars(thought);
+    const jamoLen = countJamoChars(thought);
+    const hangulLen = countHangulSyllables(thought);
+
+    if (jamoLen >= 3) {
+      errEl.textContent = '자음·모음(ㄱㄴㄷ, ㅋㅎㅠ 등)만 입력하지 말고, 완성된 글자로 정성껏 적어 주세요!';
+      errEl.hidden = false;
+      document.getElementById('readingThoughtInput').focus();
+      return;
+    }
+
     if (meaningfulLen < minChars) {
-      errEl.textContent = `공백을 제외하고 최소 ${minChars}자 이상 적어 주세요! (현재 ${meaningfulLen}자 — 기억에 남는 장면이나 느낀 점을 조금 더 자세히 써 보아요.)`;
+      errEl.textContent = `공백과 자음·모음을 제외하고 최소 ${minChars}자 이상 적어 주세요! (현재 ${meaningfulLen}자)`;
+      errEl.hidden = false;
+      document.getElementById('readingThoughtInput').focus();
+      return;
+    }
+
+    if (hangulLen < Math.ceil(minChars * 0.5)) {
+      errEl.textContent = '기호나 숫자만 채우지 말고, 책을 읽고 느낀 생각을 한글 문장으로 적어 주세요!';
       errEl.hidden = false;
       document.getElementById('readingThoughtInput').focus();
       return;
