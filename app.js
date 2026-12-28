@@ -130,7 +130,8 @@
       habitLogs: {},
       safetyChecks: { items: {}, createdAt: null, updatedAt: null, editCount: 0 },
       safetyPledge: { signedName: '', createdAt: null, updatedAt: null, editCount: 0 },
-      teacherCheers: []
+      teacherCheers: [],
+      game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {} }
     };
   }
 
@@ -150,8 +151,36 @@
       habitLogs: raw.habitLogs && typeof raw.habitLogs === 'object' ? raw.habitLogs : {},
       safetyChecks: { ...base.safetyChecks, ...(raw.safetyChecks || {}), items: { ...((raw.safetyChecks && raw.safetyChecks.items) || {}) } },
       safetyPledge: { ...base.safetyPledge, ...(raw.safetyPledge || {}) },
-      teacherCheers: Array.isArray(raw.teacherCheers) ? raw.teacherCheers : []
+      teacherCheers: Array.isArray(raw.teacherCheers) ? raw.teacherCheers : [],
+      game: {
+        ...base.game,
+        ...(raw.game || {}),
+        playsByDate: { ...((raw.game && raw.game.playsByDate) || {}) }
+      }
     };
+  }
+
+  function isSameLocalDay(iso, ymd) {
+    if (!iso) return false;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return false;
+    const localYmd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return localYmd === ymd;
+  }
+
+  function getTodayGameTicketInfo(st) {
+    const today = todayLocalYmd();
+    const p = st.plan || createEmptyPlan();
+    const hasHabitToday = Object.entries(p.habitLogs || {}).some(
+      ([dateKey, h]) => dateKey === today || isSameLocalDay(h && h.createdAt, today)
+    );
+    const hasReadingToday = (p.readingLogs || []).some(
+      (r) => r.date === today || isSameLocalDay(r.createdAt, today)
+    );
+    const earned = (hasHabitToday ? 1 : 0) + (hasReadingToday ? 1 : 0);
+    const used = (p.game && p.game.playsByDate && p.game.playsByDate[today]) || 0;
+    const remaining = Math.max(0, earned - used);
+    return { today, hasHabitToday, hasReadingToday, earned, used, remaining };
   }
 
   function setSyncPill(connected, label) {
@@ -656,20 +685,22 @@
     return { bucketPct, readingCount, habitCount, safetyChecked, pledgeDone, firstAt, lastAt, totalEdits };
   }
 
-  // ---------- 우리 반 독서왕 · 성실왕 1·2·3위 (동점자 전원 공동 순위 표시) ----------
+  // ---------- 우리 반 독서왕 · 성실왕 · 계단왕 1·2·3위 (동점자 전원 공동 순위 표시) ----------
   function computeTopRankings(type) {
-    // type: 'reading' | 'habit'
+    // type: 'reading' | 'habit' | 'game'
     const scored = state.students
       .map((st) => {
         if (type === 'reading') {
           return { st, score: (st.plan.readingLogs || []).length };
+        }
+        if (type === 'game') {
+          return { st, score: (st.plan.game && st.plan.game.bestFloor) || 0 };
         }
         const habits = Object.values(st.plan.habitLogs || {}).filter((h) => h.completed);
         return { st, score: habits.length };
       })
       .filter((x) => x.score > 0);
 
-    // 점수별로 그룹핑 (상위 3개 점수 구간, 같은 점수는 번호순으로 전원 표시)
     const groupMap = new Map();
     scored.forEach(({ st, score }) => {
       if (!groupMap.has(score)) groupMap.set(score, []);
@@ -687,13 +718,21 @@
 
   function buildRankingHtml(type) {
     const isReading = type === 'reading';
+    const isGame = type === 'game';
     const topGroups = computeTopRankings(type);
     const medals = ['🥇', '🥈', '🥉'];
     const title = isReading
       ? `👑 현재 우리 반 독서왕 (${state.grade} ${state.className})`
+      : isGame
+      ? `☃️ 현재 우리 반 계단왕 (${state.grade} ${state.className})`
       : `🌟 현재 우리 반 성실왕 (${state.grade} ${state.className})`;
-    const sub = isReading ? '독서 기록표 권수 TOP 3 (동점자 공동 수상)' : '습관 달력 ◯ 실천 일수 TOP 3 (동점자 공동 수상)';
-    const unit = isReading ? '권' : '일 실천';
+    const sub = isReading
+      ? '독서 기록표 권수 TOP 3 (공동 수상)'
+      : isGame
+      ? '겨울 무한의 계단 최고 층수 TOP 3 (공동 수상)'
+      : '습관 달력 ◯ 실천 일수 TOP 3 (공동 수상)';
+    const unit = isReading ? '권' : isGame ? '층' : '일 실천';
+    const emptyName = isReading ? '독서왕' : isGame ? '계단왕' : '성실왕';
 
     if (topGroups.length === 0) {
       return `
@@ -701,7 +740,7 @@
           <div class="ranking-title">${title}</div>
           <span class="ranking-sub">${sub}</span>
         </div>
-        <div class="podium-empty">아직 기록이 없어요! 첫 번째 ${isReading ? '독서왕' : '성실왕'}에 도전해 보세요! ✨</div>
+        <div class="podium-empty">아직 기록이 없어요! 첫 번째 ${emptyName}에 도전해 보세요! ✨</div>
       `;
     }
 
@@ -904,6 +943,88 @@
     renderReadingTab(st);
     renderCalendarTab(st);
     renderSafetyTab(st);
+    renderGameTab(st);
+  }
+
+  function renderGameTab(st) {
+    const rankEl = document.getElementById('studentGameRanking');
+    if (rankEl) rankEl.innerHTML = buildRankingHtml('game');
+
+    const t = getTodayGameTicketInfo(st);
+    const best = (st.plan.game && st.plan.game.bestFloor) || 0;
+    const bestBadge = document.getElementById('gameMyBestBadge');
+    if (bestBadge) bestBadge.textContent = `내 최고 기록: ${best}층`;
+
+    const banner = document.getElementById('gameTicketBanner');
+    if (banner) {
+      banner.innerHTML = `
+        <div>
+          <strong>🎟️ 오늘의 보너스 게임 티켓</strong>
+          <div style="font-size:12.5px;color:#5B6B79;margin-top:2px;">
+            오늘 습관 달력 기록 ${t.hasHabitToday ? '완료 (+1장 ✅)' : '미완료'} ·
+            오늘 독서록 기록 ${t.hasReadingToday ? '완료 (+1장 ✅)' : '미완료'}
+            (하루 최대 2장)
+          </div>
+        </div>
+        <span class="ticket-count-pill">남은 티켓: ${t.remaining}장</span>
+      `;
+    }
+
+    const startBtn = document.getElementById('gameStartBtn');
+    const retryBtn = document.getElementById('gameRetryBtn');
+    if (startBtn) {
+      startBtn.textContent = t.remaining > 0 ? `🎟️ 티켓 1장으로 출발하기! (남은 ${t.remaining}장)` : '🔒 오늘 기록을 먼저 작성하면 티켓이 열려요!';
+    }
+    if (retryBtn) {
+      retryBtn.textContent = t.remaining > 0 ? `🔄 티켓으로 다시 도전하기 (남은 ${t.remaining}장)` : '🔒 오늘 티켓을 모두 사용했어요!';
+    }
+
+    if (window.WINTER_STAIRS_GAME) {
+      window.WINTER_STAIRS_GAME.init({
+        canStart: () => {
+          const cur = getActiveStudent();
+          if (!cur) return false;
+          const info = getTodayGameTicketInfo(cur);
+          if (info.remaining <= 0) {
+            showToast('🎟️ 오늘 습관 달력이나 독서록을 먼저 기록하면 보너스 티켓(하루 최대 2장)이 열려요!');
+            return false;
+          }
+          return true;
+        },
+        onConsumeTicket: () => {
+          const cur = getActiveStudent();
+          if (!cur) return;
+          if (!cur.plan.game) cur.plan.game = { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {} };
+          if (!cur.plan.game.playsByDate) cur.plan.game.playsByDate = {};
+          const today = todayLocalYmd();
+          cur.plan.game.playsByDate[today] = (cur.plan.game.playsByDate[today] || 0) + 1;
+          saveState();
+          syncStudentToCloud(cur);
+          renderGameTab(cur);
+        },
+        onFinish: ({ floor, quizSolved }) => {
+          const cur = getActiveStudent();
+          if (!cur) return;
+          if (!cur.plan.game) cur.plan.game = { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {} };
+          const prevBest = cur.plan.game.bestFloor || 0;
+          const isNewBest = floor > prevBest;
+          if (isNewBest) cur.plan.game.bestFloor = floor;
+          cur.plan.game.playCount = (cur.plan.game.playCount || 0) + 1;
+          cur.plan.game.quizSolved = (cur.plan.game.quizSolved || 0) + (quizSolved || 0);
+          cur.plan.game.lastPlayedAt = nowIso();
+          pushActivity(
+            cur,
+            '계단게임',
+            isNewBest ? '최초 작성' : '수정',
+            `겨울 무한의 계단 ${floor}층 달성${isNewBest ? ' (신기록! 🎉)' : ''}${quizSolved > 0 ? ` · 교과퀴즈 ${quizSolved}문제 정답` : ''}`
+          );
+          saveState();
+          syncStudentToCloud(cur);
+          renderGameTab(cur);
+          if (isNewBest) showToast(`🎉 신기록 ${floor}층 달성! 우리 반 계단왕 랭킹에 반영되었어요!`);
+        }
+      });
+    }
   }
 
   function renderStudentCheers(st) {
@@ -1595,6 +1716,8 @@
 
     document.getElementById('teacherReadingRanking').innerHTML = buildRankingHtml('reading');
     document.getElementById('teacherHabitRanking').innerHTML = buildRankingHtml('habit');
+    const tGameRank = document.getElementById('teacherGameRanking');
+    if (tGameRank) tGameRank.innerHTML = buildRankingHtml('game');
 
     const q = (document.getElementById('teacherSearchInput').value || '').trim().toLowerCase();
     const filtered = metricsList.filter(({ st }) => {
@@ -1760,6 +1883,15 @@
         <h4>🛡️ 안전 서약 <span class="timestamp-tag">${renderTimestampBadge(p.safetyPledge)}</span></h4>
         <div style="font-size:13.5px;">
           서약 서명: <strong>${p.safetyPledge.signedName ? escapeHtml(p.safetyPledge.signedName) + ' (완료 ✅)' : '미완료'}</strong>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h4>☃️ 겨울 무한의 계단 기록</h4>
+        <div style="font-size:13.5px;">
+          최고 기록: <strong>${(p.game && p.game.bestFloor) || 0}층</strong> ·
+          누적 도전: <strong>${(p.game && p.game.playCount) || 0}회</strong> ·
+          교과 퀴즈 정답: <strong>${(p.game && p.game.quizSolved) || 0}문제</strong>
         </div>
       </div>
     `;

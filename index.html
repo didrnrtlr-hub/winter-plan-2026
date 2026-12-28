@@ -130,6 +130,7 @@
         <button type="button" class="tab-btn" data-tab="reading">📚 권장도서 · 독서록</button>
         <button type="button" class="tab-btn" data-tab="calendar">📅 습관 달력</button>
         <button type="button" class="tab-btn" data-tab="safety">🛡️ 안전 수칙 · 서약</button>
+        <button type="button" class="tab-btn" data-tab="game">🎮 계단 게임</button>
       </nav>
 
       <!-- 탭 1: 방학 안내 및 과제 -->
@@ -290,6 +291,85 @@
           </div>
         </div>
       </div>
+
+      <!-- 탭 6: 겨울 무한의 계단 (기록 보너스 미니게임) -->
+      <div class="tab-panel" id="tab-game">
+        <!-- 우리 반 계단왕 1·2·3위 -->
+        <div class="ranking-card ranking-game" id="studentGameRanking"></div>
+
+        <div class="panel-card">
+          <div class="ticket-banner" id="gameTicketBanner"></div>
+
+          <div class="game-wrap">
+            <div class="game-hud">
+              <div class="game-hud-top">
+                <div class="game-floor-num" id="gameFloorText">0층</div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="life-badge" id="gameReviveBadge">🆘 퀴즈 부활 5회 남음</span>
+                  <span class="badge-soft" id="gameMyBestBadge">내 최고 기록: 0층</span>
+                </div>
+              </div>
+              <div class="game-gauge-track">
+                <div class="game-gauge-fill" id="gameGaugeFill"></div>
+              </div>
+            </div>
+
+            <div class="game-stage-card">
+              <canvas id="stairsGameCanvas" width="520" height="420"></canvas>
+
+              <div class="game-overlay" id="gameStartOverlay">
+                <div class="game-overlay-box">
+                  <h3>☃️ 겨울 무한의 계단</h3>
+                  <p class="section-sub" style="margin-bottom:10px;">오늘 기록으로 얻은 보너스 티켓으로 최고 층수에 도전해요!</p>
+                  <div class="game-guide-list">
+                    <div>⬅️ <b>왼쪽으로 오르기</b> (<code>←</code> / <code>A</code>) · ➡️ <b>오른쪽으로 오르기</b> (<code>→</code> / <code>D</code>)</div>
+                    <div>🆘 실수해도 <b>4학년 교과 퀴즈</b>를 맞추면 부활! (판당 최대 5회)</div>
+                    <div>🎁 계단 위 <b>선물</b>을 밟으면 체력이 쭉 회복돼요!</div>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="gameStartBtn" style="width:100%;padding:12px;font-size:17px;">🎟️ 티켓 1장으로 출발하기!</button>
+                </div>
+              </div>
+
+              <div class="game-overlay" id="gameQuizOverlay" hidden>
+                <div class="game-overlay-box">
+                  <div style="font-family:'Jua',sans-serif;font-size:20px;color:#C85A5A;margin-bottom:6px;">🆘 4학년 교과 퀴즈 부활 기회!</div>
+                  <span class="quiz-subject-badge" id="gameQuizSubject">4학년 수학</span>
+                  <div class="quiz-question" id="gameQuizQuestion"></div>
+                  <div class="quiz-options" id="gameQuizOptions"></div>
+                  <div class="quiz-feedback" id="gameQuizFeedback" hidden></div>
+                </div>
+              </div>
+
+              <div class="game-overlay" id="gameResultOverlay" hidden>
+                <div class="game-overlay-box">
+                  <h3 id="gameOverTitle">앗! 미끄러졌어요 ☃️</h3>
+                  <div class="game-final-floor" id="gameFinalFloor">0층</div>
+                  <p id="gameOverSub" style="font-size:13px;color:#5B6B79;margin-bottom:14px;"></p>
+                  <button type="button" class="btn btn-primary" id="gameRetryBtn" style="width:100%;padding:12px;font-size:16px;">🔄 티켓으로 다시 도전하기</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="game-action-pad">
+              <button type="button" class="pad-btn pad-left" id="gameLeftBtn">
+                <span>⬅️ 왼쪽으로 오르기</span>
+                <span class="pad-hint">키보드 ← 또는 A</span>
+              </button>
+              <button type="button" class="pad-btn pad-right" id="gameRightBtn">
+                <span>➡️ 오른쪽으로 오르기</span>
+                <span class="pad-hint">키보드 → 또는 D</span>
+              </button>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="gameSoundToggle" checked>
+                <strong>🔊 효과음 켜기</strong>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- 3. 교사용 실시간 현황판 화면 -->
@@ -311,10 +391,11 @@
       <!-- 요약 통계 카드 -->
       <div class="stats-grid" id="teacherStatsGrid"></div>
 
-      <!-- 우리 반 독서왕 & 성실왕 1·2·3위 -->
-      <div class="grid-2" style="margin-bottom: 18px;">
+      <!-- 우리 반 독서왕 · 성실왕 · 계단왕 1·2·3위 -->
+      <div class="grid-3" style="margin-bottom: 18px;">
         <div class="ranking-card ranking-reading" id="teacherReadingRanking" style="margin-bottom:0;"></div>
         <div class="ranking-card ranking-habit" id="teacherHabitRanking" style="margin-bottom:0;"></div>
+        <div class="ranking-card ranking-game" id="teacherGameRanking" style="margin-bottom:0;"></div>
       </div>
 
       <!-- 현황표 + 실시간 활동 로그 -->
@@ -570,6 +651,7 @@
   <script src="supabase-client.js"></script>
   <script src="data.js"></script>
   <script src="export-print.js"></script>
+  <script src="stairs-game.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
