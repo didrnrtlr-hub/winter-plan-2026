@@ -2503,10 +2503,13 @@
         : p.readingLogs
             .map(
               (r) => `
-          <div style="padding:8px 10px;background:#FFF;border:1px solid #DCE8F0;border-radius:8px;margin-bottom:8px;font-size:13px;">
-            <div><strong>「${escapeHtml(r.title)}」</strong> (${escapeHtml(r.date)})</div>
-            <div style="margin:4px 0;color:#3A4956;">${escapeHtml(r.thought)}</div>
-            <div class="meta-dates">최초 작성: ${formatDateTime(r.createdAt)} ${isEdited(r) ? `· <b>최종 수정: ${formatDateTime(r.updatedAt)} (${r.editCount}회)</b>` : ''}</div>
+          <div style="padding:8px 10px;background:#FFF;border:1px solid #DCE8F0;border-radius:8px;margin-bottom:8px;font-size:13px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div><strong>「${escapeHtml(r.title)}」</strong> (${escapeHtml(r.date)})</div>
+              <div style="margin:4px 0;color:#3A4956;">${escapeHtml(r.thought)}</div>
+              <div class="meta-dates">최초 작성: ${formatDateTime(r.createdAt)} ${isEdited(r) ? `· <b>최종 수정: ${formatDateTime(r.updatedAt)} (${r.editCount}회)</b>` : ''}</div>
+            </div>
+            <button type="button" class="btn btn-danger-outline btn-sm" data-teacher-del-reading="${escapeHtml(r.id)}" style="flex-shrink:0;">삭제</button>
           </div>
         `
             )
@@ -2520,9 +2523,12 @@
             .map((k) => {
               const h = p.habitLogs[k];
               return `
-          <div style="padding:7px 10px;background:#FFF;border:1px solid #D7EAE4;border-radius:8px;margin-bottom:6px;font-size:13px;">
-            <div><strong>${k}</strong> ${h.completed ? '◯ 실천 완료' : '미완료'} — ${escapeHtml(h.content)}</div>
-            <div class="meta-dates">최초 작성: ${formatDateTime(h.createdAt)} ${isEdited(h) ? `· <b>최종 수정: ${formatDateTime(h.updatedAt)} (${h.editCount}회)</b>` : ''}</div>
+          <div style="padding:7px 10px;background:#FFF;border:1px solid #D7EAE4;border-radius:8px;margin-bottom:6px;font-size:13px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div><strong>${k}</strong> ${h.completed ? '◯ 실천 완료' : '미완료'} — ${escapeHtml(h.content)}</div>
+              <div class="meta-dates">최초 작성: ${formatDateTime(h.createdAt)} ${isEdited(h) ? `· <b>최종 수정: ${formatDateTime(h.updatedAt)} (${h.editCount}회)</b>` : ''}</div>
+            </div>
+            <button type="button" class="btn btn-danger-outline btn-sm" data-teacher-del-habit="${escapeHtml(k)}" style="flex-shrink:0;">삭제</button>
           </div>
         `;
             })
@@ -2610,7 +2616,10 @@
       </div>
 
       <div class="detail-section">
-        <h4>📅 습관 달력 (${habitKeys.length}일 기록)</h4>
+        <h4>
+          <span>📅 습관 달력 (${habitKeys.length}일 기록)</span>
+          ${habitKeys.length > 0 ? `<button type="button" class="btn btn-danger-outline btn-sm" id="teacherClearStudentHabitsBtn">이 학생 달력 모두 지우기</button>` : ''}
+        </h4>
         ${habitHtml}
       </div>
 
@@ -2687,6 +2696,49 @@
         showToast('응원 메시지를 삭제했습니다.');
       };
     });
+
+    // 교사용 독서록 개별 삭제
+    document.querySelectorAll('[data-teacher-del-reading]').forEach((btn) => {
+      btn.onclick = () => {
+        const rid = btn.dataset.teacherDelReading;
+        const target = (st.plan.readingLogs || []).find((l) => l.id === rid);
+        if (!confirm(`${st.name} 학생의 「${target ? target.title : '독서록'}」 기록을 삭제할까요?`)) return;
+        st.plan.readingLogs = (st.plan.readingLogs || []).filter((l) => l.id !== rid);
+        saveState();
+        syncStudentToCloud(st);
+        renderTeacherDashboard();
+        openStudentDetailModal(studentId);
+        showToast('독서 기록을 삭제했습니다.');
+      };
+    });
+
+    // 교사용 습관 달력 개별 날짜 삭제
+    document.querySelectorAll('[data-teacher-del-habit]').forEach((btn) => {
+      btn.onclick = () => {
+        const dateKey = btn.dataset.teacherDelHabit;
+        if (!confirm(`${st.name} 학생의 ${dateKey} 습관 달력 기록을 삭제할까요?`)) return;
+        delete st.plan.habitLogs[dateKey];
+        saveState();
+        syncStudentToCloud(st);
+        renderTeacherDashboard();
+        openStudentDetailModal(studentId);
+        showToast(`${dateKey} 습관 기록을 삭제했습니다.`);
+      };
+    });
+
+    // 교사용 학생 1명 습관 달력 전체 비우기
+    const clearStHabitsBtn = document.getElementById('teacherClearStudentHabitsBtn');
+    if (clearStHabitsBtn) {
+      clearStHabitsBtn.onclick = () => {
+        if (!confirm(`${st.name} 학생의 습관 달력 기록을 모두 삭제할까요?`)) return;
+        st.plan.habitLogs = {};
+        saveState();
+        syncStudentToCloud(st);
+        renderTeacherDashboard();
+        openStudentDetailModal(studentId);
+        showToast(`${st.name} 학생의 습관 달력을 모두 비웠습니다.`);
+      };
+    }
   }
 
   // ---------- 학생 명단 관리 (양식 다운로드 · CSV 업로드 · 붙여넣기) ----------
@@ -3184,6 +3236,21 @@
     document.getElementById('bulkReplaceCheck').onchange = updateBulkPreview;
     document.getElementById('bulkImportBtn').onclick = importBulkStudents;
     document.getElementById('saveMinCharsBtn').onclick = saveMinReadingChars;
+    document.getElementById('clearClassHabitsBtn').onclick = () => {
+      if (!confirm(`${state.grade} ${state.className} 전체 학생(${state.students.length}명)의 습관 달력 기록을 모두 비울까요?\n(시간표·버킷리스트·독서록·과제는 그대로 유지됩니다)`)) {
+        return;
+      }
+      state.students.forEach((st) => {
+        if (st.plan && st.plan.habitLogs && Object.keys(st.plan.habitLogs).length > 0) {
+          st.plan.habitLogs = {};
+          syncStudentToCloud(st);
+        }
+      });
+      state.activityLogs = (state.activityLogs || []).filter((l) => l.section !== '습관달력');
+      saveState();
+      renderTeacherDashboard();
+      showToast(`${state.grade} ${state.className} 전체 습관 달력을 비웠습니다! 🧹`);
+    };
     document.getElementById('printAllStudentsBtn').onclick = () => {
       if (!window.WINTER_EXPORT) return;
       if (!window.WINTER_EXPORT.printAllStudents(state, DATA)) {
