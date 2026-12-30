@@ -2323,3 +2323,38 @@ html, body {
   padding: 10px 12px;
   line-height: 1.5;
 }
+
+/* 모바일 부활 퀴즈·게임 오버레이 잘림 완벽 방지 */
+#gameQuizOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  background: rgba(18, 38, 60, 0.72);
+  padding: 16px;
+  overflow-y: auto;
+}
+
+#gameQuizOverlay .game-overlay-box {
+  max-height: 88vh;
+  overflow-y: auto;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+}
+
+.game-overlay {
+  overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+  .game-overlay {
+    padding: 10px;
+    align-items: center;
+  }
+  .game-overlay-box {
+    padding: 14px 12px;
+    max-height: 96%;
+    overflow-y: auto;
+  }
+  .pad-hint {
+    display: none;
+  }
+}
