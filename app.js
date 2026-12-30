@@ -2274,12 +2274,23 @@
         <div class="stat-value">${totalHabits}일</div>
         <div class="stat-sub">날짜별 ◯ 체크 합계</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" id="safetyStatCard" role="button" tabindex="0" style="cursor:pointer;transition:transform 0.12s ease,box-shadow 0.12s ease;" title="클릭해서 안전 서약 제출/미제출 학생을 확인하세요">
         <div class="stat-label">안전 서약 완료</div>
         <div class="stat-value">${pledgeCount} / ${students.length}명</div>
-        <div class="stat-sub">겨울방학 안전 수칙</div>
+        <div class="stat-sub" style="color:#3B7EA1;font-weight:700;">👆 클릭해 제출·미제출 확인</div>
       </div>
     `;
+
+    const safetyCard = document.getElementById('safetyStatCard');
+    if (safetyCard) {
+      safetyCard.onclick = openSafetyStatusModal;
+      safetyCard.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSafetyStatusModal();
+        }
+      };
+    }
 
     document.getElementById('teacherReadingRanking').innerHTML = buildRankingHtml('reading');
     document.getElementById('teacherHabitRanking').innerHTML = buildRankingHtml('habit');
@@ -2479,6 +2490,72 @@
     });
   }
 
+  function openSafetyStatusModal() {
+    const students = [...state.students].sort((a, b) => a.no - b.no);
+    const totalSafetyItems = DATA.safetyCategories.reduce((acc, c) => acc + c.items.length, 0);
+    const doneList = [];
+    const todoList = [];
+    students.forEach((st) => {
+      const pledge = st.plan.safetyPledge || {};
+      const checkedCnt = Object.values((st.plan.safetyChecks && st.plan.safetyChecks.items) || {}).filter(Boolean).length;
+      if (pledge.signedName) {
+        doneList.push({ st, pledge, checkedCnt });
+      } else {
+        todoList.push({ st, checkedCnt });
+      }
+    });
+
+    document.getElementById('detailModalTitle').textContent = `🛡️ ${state.grade} ${state.className} 안전 서약 제출 현황 (${doneList.length} / ${students.length}명)`;
+
+    const todoHtml =
+      todoList.length === 0
+        ? '<p style="color:#2E7D6B;font-weight:700;font-size:14px;">🎉 우리 반 모든 학생이 안전 서약을 완료했어요!</p>'
+        : `<div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${todoList
+              .map(
+                ({ st, checkedCnt }) =>
+                  `<button type="button" class="btn btn-danger-outline btn-sm" data-safety-open-st="${st.id}">${st.no}번 ${escapeHtml(st.name)} <span style="font-size:11px;opacity:0.8;">(${checkedCnt}/${totalSafetyItems})</span></button>`
+              )
+              .join('')}
+          </div>`;
+
+    const doneHtml =
+      doneList.length === 0
+        ? '<p style="color:#8C9AA6;font-size:13.5px;">아직 안전 서약을 제출한 학생이 없습니다.</p>'
+        : `<div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${doneList
+              .map(
+                ({ st, checkedCnt }) =>
+                  `<button type="button" class="btn btn-outline btn-sm" style="background:#ECF8F5;border-color:#BCE2D7;color:#1F5E50;" data-safety-open-st="${st.id}">✅ ${st.no}번 ${escapeHtml(st.name)} <span style="font-size:11px;opacity:0.8;">(${checkedCnt}/${totalSafetyItems})</span></button>`
+              )
+              .join('')}
+          </div>`;
+
+    document.getElementById('detailModalBody').innerHTML = `
+      <div class="detail-section" style="border-color:#F5C7C3;background:#FFF7F6;">
+        <h4 style="color:#C85A5A;">⏳ 아직 미제출 (${todoList.length}명)</h4>
+        ${todoHtml}
+      </div>
+      <div class="detail-section" style="border-color:#BCE2D7;background:#F4FBF8;">
+        <h4 style="color:#2E7D6B;">✅ 안전 서약 완료 (${doneList.length}명)</h4>
+        ${doneHtml}
+      </div>
+      <p class="helper-text" style="margin-top:4px;">💡 학생 이름을 누르면 해당 학생의 상세 기록 화면으로 바로 이동합니다. (괄호 안 숫자는 안전 수칙 체크 개수)</p>
+    `;
+
+    // 하단 개별 인쇄/저장 버튼은 요약 모달에서는 숨김
+    const pBtn = document.getElementById('detailPrintStudentBtn');
+    const dBtn = document.getElementById('detailDownloadStudentBtn');
+    if (pBtn) pBtn.hidden = true;
+    if (dBtn) dBtn.hidden = true;
+
+    document.querySelectorAll('[data-safety-open-st]').forEach((btn) => {
+      btn.onclick = () => openStudentDetailModal(btn.dataset.safetyOpenSt);
+    });
+
+    document.getElementById('studentDetailModal').hidden = false;
+  }
+
   function openStudentDetailModal(studentId) {
     const st = state.students.find((s) => s.id === studentId);
     if (!st) return;
@@ -2640,15 +2717,23 @@
       </div>
     `;
 
-    document.getElementById('detailPrintStudentBtn').onclick = () => {
-      if (window.WINTER_EXPORT) window.WINTER_EXPORT.printStudent(state, st, DATA);
-    };
-    document.getElementById('detailDownloadStudentBtn').onclick = () => {
-      if (window.WINTER_EXPORT) {
-        window.WINTER_EXPORT.downloadStudentHtml(state, st, DATA);
-        showToast(`${st.no}번 ${st.name} 학생 기록 파일을 저장했습니다! 💾`);
-      }
-    };
+    const pBtn = document.getElementById('detailPrintStudentBtn');
+    const dBtn = document.getElementById('detailDownloadStudentBtn');
+    if (pBtn) {
+      pBtn.hidden = false;
+      pBtn.onclick = () => {
+        if (window.WINTER_EXPORT) window.WINTER_EXPORT.printStudent(state, st, DATA);
+      };
+    }
+    if (dBtn) {
+      dBtn.hidden = false;
+      dBtn.onclick = () => {
+        if (window.WINTER_EXPORT) {
+          window.WINTER_EXPORT.downloadStudentHtml(state, st, DATA);
+          showToast(`${st.no}번 ${st.name} 학생 기록 파일을 저장했습니다! 💾`);
+        }
+      };
+    }
 
     document.getElementById('studentDetailModal').hidden = false;
 
