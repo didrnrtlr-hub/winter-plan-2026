@@ -54,7 +54,6 @@
 
   function getHabitDatePolicy(dateKey, hasExistingLog) {
     const diff = diffDaysFromToday(dateKey);
-    const today = todayLocalYmd();
     // 1) 해당 날짜로부터 3일이 지난 경우: 신규 작성 불가, 기존 기록 수정만 가능
     if (diff > 3) {
       if (hasExistingLog) {
@@ -62,8 +61,8 @@
       }
       return { allowed: false, mode: 'expired', reason: '해당 날짜로부터 3일이 지나 새로 기록할 수 없어요. 매일 꾸준히 기록해 보아요!' };
     }
-    // 2) 방학 시작(2027-01-01) 이후에는 아직 오지 않은 미래 날짜 미리 체크 차단
-    if (today >= '2027-01-01' && diff < 0 && !hasExistingLog) {
+    // 2) 아직 오지 않은 미래 날짜는 지금부터 즉시 미리 체크 차단
+    if (diff < 0 && !hasExistingLog) {
       return { allowed: false, mode: 'future', reason: '아직 오지 않은 날짜예요! 그날이 되면 실천하고 기록해 보아요 ❄️' };
     }
     return { allowed: true, mode: 'normal', reason: '' };
