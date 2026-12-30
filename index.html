@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261228j">
+<link rel="stylesheet" href="styles.css?v=20261230">
 </head>
 <body>
   <!-- 상단 네비게이션 -->
@@ -126,6 +126,7 @@
       <!-- 학생 탭 메뉴 -->
       <nav class="tab-nav" id="studentTabs" aria-label="겨울방학 계획서 메뉴">
         <button type="button" class="tab-btn active" data-tab="guide">🏠 방학 안내 · 과제</button>
+        <button type="button" class="tab-btn" data-tab="timetable">🕒 하루 시간표</button>
         <button type="button" class="tab-btn" data-tab="bucket">⭐ 버킷리스트</button>
         <button type="button" class="tab-btn" data-tab="reading">📚 권장도서 · 독서록</button>
         <button type="button" class="tab-btn" data-tab="calendar">📅 습관 달력</button>
@@ -220,7 +221,76 @@
         </div>
       </div>
 
-      <!-- 탭 2: 버킷리스트 -->
+      <!-- 탭 2: 방학 하루 시간표 (24시간 원형 생활계획표) -->
+      <div class="tab-panel" id="tab-timetable">
+        <div class="timetable-layout">
+          <!-- 왼쪽: 원형 생활계획표 + 범례 + 균형 점검 -->
+          <div class="panel-card">
+            <div class="card-head-row">
+              <div>
+                <h3 class="section-heading">🕒 내 하루 시간표 (겨울방학 생활계획표)</h3>
+                <p class="section-sub">오른쪽에서 활동을 쏙 넣으면 24시간 원형 시간표가 완성돼요!</p>
+              </div>
+              <span class="timestamp-tag" id="timetableTimestamp">아직 기록 전</span>
+            </div>
+
+            <div id="timetableSvgWrap" class="timetable-svg-wrap"></div>
+            <div id="timetableLegend" class="timetable-legend"></div>
+
+            <div class="timetable-export-bar">
+              <button type="button" class="btn btn-mint btn-sm" id="timetableSavePngBtn">🖼️ 시간표 이미지(PNG) 저장</button>
+            </div>
+
+            <div class="balance-box">
+              <div class="balance-title">⚖️ 하루 균형 점검</div>
+              <div class="balance-sub">하루가 골고루 짜였는지 스스로 확인해 보아요.</div>
+              <div id="timetableBalanceBars" class="balance-bars"></div>
+            </div>
+          </div>
+
+          <!-- 오른쪽: 활동 쏙 넣기 + 목록 -->
+          <div class="panel-card panel-cream">
+            <h3 class="section-heading" style="margin-bottom:8px;">✏️ 활동 쏙 넣기</h3>
+            <div style="font-size:12.5px;color:#5B6B79;margin-bottom:6px;font-weight:600;">빠른 선택 (누르면 이름·색이 쏙!)</div>
+            <div id="timetablePresets" class="tt-preset-wrap"></div>
+
+            <div class="tt-time-grid">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="ttStartSelect">언제부터</label>
+                <select id="ttStartSelect" class="class-select" style="width:100%;"></select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="ttEndSelect">언제까지</label>
+                <select id="ttEndSelect" class="class-select" style="width:100%;"></select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top:10px;">
+              <label for="ttLabelInput">무슨 활동일까?</label>
+              <input type="text" id="ttLabelInput" maxlength="20" placeholder="예: 공부하기, 점심먹기, 잠자기">
+            </div>
+
+            <div class="form-group">
+              <label>무슨 색으로?</label>
+              <div id="ttColorPalette" class="tt-palette"></div>
+            </div>
+
+            <button type="button" class="btn btn-coral" id="ttAddBtn" style="width:100%;">+ 계획표에 쏙 넣기</button>
+            <p class="helper-text" style="margin-top:6px;">
+              끝나는 시간이 시작보다 빠르면 밤을 넘어 자는 것처럼 이어져요. (예: <code>21:30 → 07:00</code> 잠자기)
+            </p>
+
+            <hr class="divider" style="margin:14px 0;">
+            <div class="card-head-row" style="margin-bottom:8px;">
+              <strong style="font-size:14.5px;color:#254E70;">📋 내가 넣은 활동</strong>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="ttClearAllBtn">모두 지우고 새로 짜기</button>
+            </div>
+            <div id="ttItemList" class="tt-item-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 3: 버킷리스트 -->
       <div class="tab-panel" id="tab-bucket">
         <div class="panel-card">
           <div class="card-head-row">
@@ -705,9 +775,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="supabase-client.js?v=20261228j"></script>
   <script src="data.js?v=20261228b"></script>
-  <script src="export-print.js?v=20261228i"></script>
+  <script src="timetable.js?v=20261230"></script>
+  <script src="export-print.js?v=20261230"></script>
   <script src="quiz-bank.js?v=20261228f"></script>
   <script src="stairs-game.js?v=20261228g"></script>
-  <script src="app.js?v=20261228k"></script>
+  <script src="app.js?v=20261230"></script>
 </body>
 </html>

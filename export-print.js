@@ -167,6 +167,28 @@
           </div>
         </div>
 
+        <div class="box">
+          <div class="box-head">
+            <div class="box-title">🕒 겨울방학 하루 시간표 (24시간 생활계획표)</div>
+            <div class="stamp">${esc(fmtStamp(p.timetable))}</div>
+          </div>
+          ${
+            p.timetable && Array.isArray(p.timetable.items) && p.timetable.items.length > 0 && window.WINTER_TIMETABLE
+              ? `<div style="display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:center;">
+                   <div>${window.WINTER_TIMETABLE.buildTimetableSvg(p.timetable.items, 220)}</div>
+                   <ul style="list-style:none;font-size:9pt;display:flex;flex-direction:column;gap:4px;">
+                     ${[...p.timetable.items]
+                       .sort((a, b) => a.start.localeCompare(b.start))
+                       .map(
+                         (it) => `<li style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${esc(it.color)};"></span><span>${esc(it.start)} ~ ${esc(it.end)}</span><strong>${esc(it.label)}</strong></li>`
+                       )
+                       .join('')}
+                   </ul>
+                 </div>`
+              : '<div style="font-size:9pt;color:#8C9AA6;">아직 작성된 하루 시간표가 없습니다.</div>'
+          }
+        </div>
+
         <div class="box blue-box">
           <div class="box-head">
             <div class="box-title">⭐ 나의 겨울방학 버킷리스트 & 나와의 약속</div>

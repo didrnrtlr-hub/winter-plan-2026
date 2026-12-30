@@ -138,6 +138,7 @@
       safetyChecks: { items: {}, createdAt: null, updatedAt: null, editCount: 0 },
       safetyPledge: { signedName: '', createdAt: null, updatedAt: null, editCount: 0 },
       teacherCheers: [],
+      timetable: { items: [], createdAt: null, updatedAt: null, editCount: 0 },
       game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {}, quizTicketsByDate: {} }
     };
   }
@@ -163,6 +164,11 @@
       safetyChecks: { ...base.safetyChecks, ...(raw.safetyChecks || {}), items: { ...((raw.safetyChecks && raw.safetyChecks.items) || {}) } },
       safetyPledge: { ...base.safetyPledge, ...(raw.safetyPledge || {}) },
       teacherCheers: Array.isArray(raw.teacherCheers) ? raw.teacherCheers : [],
+      timetable: {
+        ...base.timetable,
+        ...(raw.timetable || {}),
+        items: Array.isArray(raw.timetable && raw.timetable.items) ? raw.timetable.items : []
+      },
       game: {
         ...base.game,
         ...(raw.game || {}),
@@ -683,6 +689,7 @@
     collect(p.commonTasks);
     collect(p.choiceTask);
     collect(choiceSub);
+    collect(p.timetable);
     collect(p.bucketList);
     collect(p.safetyChecks);
     collect(p.safetyPledge);
@@ -955,6 +962,7 @@
 
     renderStudentCheers(st);
     renderTasksTab(st);
+    renderTimetableTab(st);
     renderBucketTab(st);
     renderReadingTab(st);
     renderCalendarTab(st);
@@ -1450,6 +1458,198 @@
     syncStudentToCloud(st);
     renderStudentWorkspace(st);
     showToast('선택 과제가 저장되었어요! ✨');
+  }
+
+  // ---------- 1-2. 방학 하루 시간표 (24시간 원형 생활계획표) ----------
+  let ttSelectedColor = '#2EB7D8';
+  let ttControlsInitialized = false;
+
+  function initTimetableControls() {
+    if (ttControlsInitialized || !window.WINTER_TIMETABLE) return;
+    ttControlsInitialized = true;
+    const TT = window.WINTER_TIMETABLE;
+
+    const startSel = document.getElementById('ttStartSelect');
+    const endSel = document.getElementById('ttEndSelect');
+    if (startSel) startSel.innerHTML = TT.buildTimeOptionsHtml('09:00');
+    if (endSel) endSel.innerHTML = TT.buildTimeOptionsHtml('10:00');
+
+    const presetWrap = document.getElementById('timetablePresets');
+    if (presetWrap) {
+      presetWrap.innerHTML = TT.QUICK_PRESETS.map(
+        (p) => `<button type="button" class="tt-preset-chip" style="background:${p.color};" data-tt-label="${escapeHtml(p.label)}" data-tt-color="${p.color}">${escapeHtml(p.label)}</button>`
+      ).join('');
+      presetWrap.querySelectorAll('.tt-preset-chip').forEach((btn) => {
+        btn.onclick = () => {
+          document.getElementById('ttLabelInput').value = btn.dataset.ttLabel;
+          ttSelectedColor = btn.dataset.ttColor;
+          renderPaletteSwatches();
+        };
+      });
+    }
+
+    renderPaletteSwatches();
+  }
+
+  function renderPaletteSwatches() {
+    const TT = window.WINTER_TIMETABLE;
+    const wrap = document.getElementById('ttColorPalette');
+    if (!wrap || !TT) return;
+    wrap.innerHTML = TT.PALETTE.map(
+      (hex) => `<button type="button" class="tt-swatch ${hex.toLowerCase() === ttSelectedColor.toLowerCase() ? 'selected' : ''}" style="background:${hex};" data-tt-hex="${hex}" aria-label="색상 선택"></button>`
+    ).join('');
+    wrap.querySelectorAll('.tt-swatch').forEach((btn) => {
+      btn.onclick = () => {
+        ttSelectedColor = btn.dataset.ttHex;
+        renderPaletteSwatches();
+      };
+    });
+  }
+
+  function renderTimetableTab(st) {
+    const TT = window.WINTER_TIMETABLE;
+    if (!TT) return;
+    initTimetableControls();
+
+    const tt = st.plan.timetable || { items: [], createdAt: null, updatedAt: null, editCount: 0 };
+    const items = [...(tt.items || [])].sort((a, b) => a.start.localeCompare(b.start));
+
+    const stampEl = document.getElementById('timetableTimestamp');
+    if (stampEl) {
+      stampEl.textContent = renderTimestampBadge(tt);
+      stampEl.className = 'timestamp-tag' + (isEdited(tt) ? ' edited' : '');
+    }
+
+    const svgWrap = document.getElementById('timetableSvgWrap');
+    if (svgWrap) svgWrap.innerHTML = TT.buildTimetableSvg(items, 360);
+
+    const legendWrap = document.getElementById('timetableLegend');
+    if (legendWrap) {
+      if (items.length === 0) {
+        legendWrap.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#7B8A97;">아직 넣은 활동이 없어요. 오른쪽에서 활동을 추가해 보세요!</div>`;
+      } else {
+        legendWrap.innerHTML = items
+          .map(
+            (it) => `<div class="tt-legend-item"><span class="tt-color-dot" style="background:${escapeHtml(it.color)};"></span><span>${escapeHtml(it.label)}</span></div>`
+          )
+          .join('');
+      }
+    }
+
+    // 하루 균형 점검 바
+    const bal = TT.computeBalance(items);
+    const balWrap = document.getElementById('timetableBalanceBars');
+    if (balWrap) {
+      const rows = [
+        { label: '공부·독서', mins: bal.study, color: '#2EB7D8' },
+        { label: '운동·놀이', mins: bal.play, color: '#2EC496' },
+        { label: '잠자기', mins: bal.sleep, color: '#6979D9' },
+        { label: '식사·생활', mins: bal.life, color: '#F99D5C' }
+      ];
+      balWrap.innerHTML = rows
+        .map((r) => {
+          const pct = Math.min(100, Math.round((r.mins / 720) * 100));
+          return `
+            <div class="balance-row">
+              <span>${r.label}</span>
+              <div class="balance-track"><div class="balance-fill" style="width:${pct}%;background:${r.color};"></div></div>
+              <span style="text-align:right;color:#5B6B79;">${TT.formatHours(r.mins)}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // 내가 넣은 활동 목록
+    const listWrap = document.getElementById('ttItemList');
+    if (listWrap) {
+      if (items.length === 0) {
+        listWrap.innerHTML = `<div class="empty-state" style="padding:14px;">오른쪽 위 ‘빠른 선택’을 눌러 첫 활동을 넣어 보세요!</div>`;
+      } else {
+        listWrap.innerHTML = items
+          .map((it) => {
+            const over = TT.isOvernight(it.start, it.end) ? ' (익일)' : '';
+            return `
+              <div class="tt-item-row">
+                <div class="tt-item-left">
+                  <span class="tt-color-dot" style="background:${escapeHtml(it.color)};"></span>
+                  <span style="color:#5B6B79;font-weight:600;white-space:nowrap;">${escapeHtml(it.start)} → ${escapeHtml(it.end)}${over}</span>
+                  <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.label)}</strong>
+                </div>
+                <button type="button" class="tt-del-btn" data-tt-del="${escapeHtml(it.id)}" aria-label="삭제">✕</button>
+              </div>
+            `;
+          })
+          .join('');
+
+        listWrap.querySelectorAll('[data-tt-del]').forEach((btn) => {
+          btn.onclick = () => {
+            st.plan.timetable.items = (st.plan.timetable.items || []).filter((x) => x.id !== btn.dataset.ttDel);
+            const action = touchMeta(st.plan.timetable);
+            pushActivity(st, '하루시간표', action, '하루 시간표 활동 삭제');
+            saveState();
+            syncStudentToCloud(st);
+            renderTimetableTab(st);
+            showToast('활동을 삭제했어요.');
+          };
+        });
+      }
+    }
+  }
+
+  function addTimetableItem() {
+    const st = getActiveStudent();
+    const TT = window.WINTER_TIMETABLE;
+    if (!st || !TT) return;
+    const start = document.getElementById('ttStartSelect').value;
+    const end = document.getElementById('ttEndSelect').value;
+    const label = document.getElementById('ttLabelInput').value.trim();
+
+    if (!label) {
+      showToast('활동 이름을 입력하거나 빠른 선택 버튼을 눌러 주세요!');
+      document.getElementById('ttLabelInput').focus();
+      return;
+    }
+    if (start === end) {
+      showToast('시작 시간과 끝나는 시간을 다르게 골라 주세요!');
+      return;
+    }
+
+    if (!st.plan.timetable) st.plan.timetable = { items: [], createdAt: null, updatedAt: null, editCount: 0 };
+    st.plan.timetable.items.push({
+      id: 'tt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+      start,
+      end,
+      label,
+      color: ttSelectedColor,
+      cat: TT.classifyCategory(label)
+    });
+
+    const action = touchMeta(st.plan.timetable);
+    pushActivity(st, '하루시간표', action, `${start}~${end} ${label}`);
+    saveState();
+    syncStudentToCloud(st);
+
+    // 다음 입력 편의를 위해 시작 시간을 방금 끝난 시간으로 자동 이동
+    document.getElementById('ttStartSelect').value = end;
+    document.getElementById('ttLabelInput').value = '';
+    renderTimetableTab(st);
+    showToast(`「${label}」 활동을 시간표에 쏙 넣었어요! 🕒`);
+  }
+
+  function clearAllTimetableItems() {
+    const st = getActiveStudent();
+    if (!st) return;
+    const count = (st.plan.timetable && st.plan.timetable.items && st.plan.timetable.items.length) || 0;
+    if (count === 0) return;
+    if (!confirm('내가 넣은 하루 시간표 활동을 모두 지우고 새로 짤까요?')) return;
+    st.plan.timetable.items = [];
+    touchMeta(st.plan.timetable);
+    pushActivity(st, '하루시간표', '수정', '하루 시간표 초기화');
+    saveState();
+    syncStudentToCloud(st);
+    renderTimetableTab(st);
+    showToast('하루 시간표를 모두 비웠어요.');
   }
 
   function renderBucketTab(st) {
@@ -2236,6 +2436,25 @@
       </div>
 
       <div class="detail-section">
+        <h4>🕒 방학 하루 시간표 <span class="timestamp-tag ${isEdited(p.timetable) ? 'edited' : ''}">${renderTimestampBadge(p.timetable)}</span></h4>
+        ${
+          p.timetable && Array.isArray(p.timetable.items) && p.timetable.items.length > 0 && window.WINTER_TIMETABLE
+            ? `<div style="display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:center;">
+                 <div>${window.WINTER_TIMETABLE.buildTimetableSvg(p.timetable.items, 210)}</div>
+                 <ul style="list-style:none;font-size:12.5px;display:flex;flex-direction:column;gap:4px;">
+                   ${[...p.timetable.items]
+                     .sort((a, b) => a.start.localeCompare(b.start))
+                     .map(
+                       (it) => `<li style="display:flex;align-items:center;gap:6px;"><span class="tt-color-dot" style="background:${escapeHtml(it.color)};"></span><span>${escapeHtml(it.start)}~${escapeHtml(it.end)}</span><strong>${escapeHtml(it.label)}</strong></li>`
+                     )
+                     .join('')}
+                 </ul>
+               </div>`
+            : '<p style="color:#6B7A88;font-size:13px;">아직 하루 시간표를 작성하지 않았습니다.</p>'
+        }
+      </div>
+
+      <div class="detail-section">
         <h4>⭐ 버킷리스트 & 나와의 약속 <span class="timestamp-tag ${isEdited(p.bucketList) ? 'edited' : ''}">${renderTimestampBadge(p.bucketList)}</span></h4>
         ${bucketLines ? `<ul style="padding-left:18px;font-size:13.5px;line-height:1.7;">${bucketLines}</ul>` : '<p style="color:#6B7A88;font-size:13px;">아직 작성 전입니다.</p>'}
         ${(p.bucketList.promises || []).some(Boolean) ? `<div style="margin-top:8px;font-size:13px;"><strong>나와의 약속:</strong> ${p.bucketList.promises.filter(Boolean).map(escapeHtml).join(' / ')}</div>` : ''}
@@ -2743,6 +2962,16 @@
     };
     document.getElementById('submitChoiceWorkBtn').onclick = submitChoiceWork;
     document.getElementById('cancelChoiceSubmitBtn').onclick = cancelChoiceSubmission;
+    document.getElementById('ttAddBtn').onclick = addTimetableItem;
+    document.getElementById('ttClearAllBtn').onclick = clearAllTimetableItems;
+    document.getElementById('timetableSavePngBtn').onclick = () => {
+      const st = getActiveStudent();
+      const svg = document.querySelector('#timetableSvgWrap svg');
+      if (st && svg && window.WINTER_TIMETABLE) {
+        window.WINTER_TIMETABLE.downloadSvgAsPng(svg, `${state.grade}_${state.className}_${st.no}번_${st.name}_하루시간표.png`);
+        showToast('하루 시간표 이미지(PNG)를 저장했어요! 🖼️');
+      }
+    };
     document.getElementById('saveBucketBtn').onclick = saveBucketList;
     document.getElementById('openReadingModalBtn').onclick = () => openReadingModal(null, '');
     document.getElementById('readingThoughtInput').oninput = updateReadingCharMeter;

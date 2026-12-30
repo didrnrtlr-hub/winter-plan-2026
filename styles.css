@@ -2046,3 +2046,194 @@ html, body {
   padding: 14px;
   border-top: 1px dashed var(--coral-border);
 }
+
+/* ==================== 24시간 하루 시간표 ==================== */
+.timetable-layout {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.timetable-layout > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .timetable-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.timetable-svg-wrap {
+  padding: 6px 0;
+}
+
+.timetable-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #F8FBFE;
+  border: 1px solid #DCE8F2;
+  border-radius: 12px;
+  font-size: 12.5px;
+}
+
+.tt-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tt-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.timetable-export-bar {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.balance-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #FAFDFF;
+  border: 1.2px solid var(--blue-border);
+  border-radius: 12px;
+}
+
+.balance-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--blue-dark);
+}
+
+.balance-sub {
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-bottom: 10px;
+}
+
+.balance-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.balance-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 66px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.balance-track {
+  height: 10px;
+  background: #E6EFF6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.balance-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.tt-preset-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.tt-preset-chip {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1F2D3A;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.tt-preset-chip:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+}
+
+.tt-time-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tt-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.tt-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tt-swatch.selected {
+  border-color: #254E70;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #254E70;
+}
+
+.tt-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.tt-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1px solid #E5DFD5;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.tt-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tt-del-btn {
+  border: none;
+  background: #FEF1F0;
+  color: #C85A5A;
+  border-radius: 7px;
+  width: 26px;
+  height: 26px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
