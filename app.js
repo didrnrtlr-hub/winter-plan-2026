@@ -2264,10 +2264,10 @@
         <div class="stat-value">${activeCount} / ${students.length}명</div>
         <div class="stat-sub">실시간 자동 반영 중</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" id="readingStatCard" role="button" tabindex="0" style="cursor:pointer;" title="클릭해서 우리 반 제출된 독서록을 모두 모아보세요">
         <div class="stat-label">학급 누적 독서</div>
         <div class="stat-value">${totalBooks}권</div>
-        <div class="stat-sub">권별 작성·수정일 기록</div>
+        <div class="stat-sub" style="color:#3B7EA1;font-weight:700;">👆 클릭해 독서록 모아보기</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">습관 달력 총 실천</div>
@@ -2280,6 +2280,17 @@
         <div class="stat-sub" style="color:#3B7EA1;font-weight:700;">👆 클릭해 제출·미제출 확인</div>
       </div>
     `;
+
+    const readingCard = document.getElementById('readingStatCard');
+    if (readingCard) {
+      readingCard.onclick = openClassReadingModal;
+      readingCard.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openClassReadingModal();
+        }
+      };
+    }
 
     const safetyCard = document.getElementById('safetyStatCard');
     if (safetyCard) {
@@ -2488,6 +2499,73 @@
     wrap.querySelectorAll('[data-gallery-detail]').forEach((card) => {
       card.onclick = () => openStudentDetailModal(card.dataset.galleryDetail);
     });
+  }
+
+  function openClassReadingModal() {
+    const allLogs = [];
+    state.students.forEach((st) => {
+      (st.plan.readingLogs || []).forEach((log) => {
+        allLogs.push({ st, log });
+      });
+    });
+
+    // 최신 작성/수정순 정렬
+    allLogs.sort((a, b) => String(b.log.updatedAt || b.log.createdAt || b.log.date || '').localeCompare(String(a.log.updatedAt || a.log.createdAt || a.log.date || '')));
+
+    document.getElementById('detailModalTitle').textContent = `📚 ${state.grade} ${state.className} 독서록 모아보기 (총 ${allLogs.length}권)`;
+
+    if (allLogs.length === 0) {
+      document.getElementById('detailModalBody').innerHTML = `<div class="empty-state">아직 우리 반에서 제출된 독서록이 없습니다.</div>`;
+    } else {
+      document.getElementById('detailModalBody').innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${allLogs
+            .map(
+              ({ st, log }) => `
+            <div style="padding:12px 14px;background:#FAFDFF;border:1.5px solid #BCE2D7;border-radius:12px;font-size:13.5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" data-read-open-st="${st.id}" style="padding:3px 9px;font-size:12.5px;">${st.no}번 ${escapeHtml(st.name)}</button>
+                  <strong style="color:#254E70;font-size:14.5px;">「${escapeHtml(log.title)}」</strong>
+                  <span class="badge-soft" style="background:#ECF8F5;color:#2E7D6B;">${escapeHtml(log.date)}</span>
+                </div>
+                <button type="button" class="btn btn-danger-outline btn-sm" data-class-del-read-st="${st.id}" data-class-del-read-id="${escapeHtml(log.id)}">삭제</button>
+              </div>
+              <div style="white-space:pre-wrap;color:#2A343D;line-height:1.58;margin-bottom:6px;">${escapeHtml(log.thought)}</div>
+              <div class="meta-dates">최초 작성: ${formatDateTime(log.createdAt)} ${isEdited(log) ? `· <b>최종 수정: ${formatDateTime(log.updatedAt)} (${log.editCount}회)</b>` : ''}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    const pBtn = document.getElementById('detailPrintStudentBtn');
+    const dBtn = document.getElementById('detailDownloadStudentBtn');
+    if (pBtn) pBtn.hidden = true;
+    if (dBtn) dBtn.hidden = true;
+
+    document.querySelectorAll('[data-read-open-st]').forEach((btn) => {
+      btn.onclick = () => openStudentDetailModal(btn.dataset.readOpenSt);
+    });
+    document.querySelectorAll('[data-class-del-read-id]').forEach((btn) => {
+      btn.onclick = () => {
+        const st = state.students.find((s) => s.id === btn.dataset.classDelReadSt);
+        const rid = btn.dataset.classDelReadId;
+        if (!st) return;
+        const target = (st.plan.readingLogs || []).find((l) => l.id === rid);
+        if (!confirm(`${st.name} 학생의 「${target ? target.title : '독서록'}」을 삭제할까요?`)) return;
+        st.plan.readingLogs = (st.plan.readingLogs || []).filter((l) => l.id !== rid);
+        saveState();
+        syncStudentToCloud(st);
+        renderTeacherDashboard();
+        openClassReadingModal();
+        showToast('독서 기록을 삭제했습니다.');
+      };
+    });
+
+    document.getElementById('studentDetailModal').hidden = false;
   }
 
   function openSafetyStatusModal() {
