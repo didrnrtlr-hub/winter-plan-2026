@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261230">
+<link rel="stylesheet" href="styles.css?v=20261230b">
 </head>
 <body>
   <!-- 상단 네비게이션 -->
@@ -504,51 +504,109 @@
       <!-- 요약 통계 카드 -->
       <div class="stats-grid" id="teacherStatsGrid"></div>
 
-      <!-- 우리 반 독서왕 · 성실왕 · 계단왕 1·2·3위 -->
-      <div class="grid-3" style="margin-bottom: 18px;">
-        <div class="ranking-card ranking-reading" id="teacherReadingRanking" style="margin-bottom:0;"></div>
-        <div class="ranking-card ranking-habit" id="teacherHabitRanking" style="margin-bottom:0;"></div>
-        <div class="ranking-card ranking-game" id="teacherGameRanking" style="margin-bottom:0;"></div>
+      <!-- 교사 전용 보기 탭 -->
+      <nav class="tab-nav" id="teacherTabs" aria-label="교사 현황판 메뉴">
+        <button type="button" class="tab-btn active" data-teacher-tab="overview">📋 실시간 현황판</button>
+        <button type="button" class="tab-btn" data-teacher-tab="timetables">🕒 우리 반 생활계획표 모아보기</button>
+        <button type="button" class="tab-btn" data-teacher-tab="buckets">⭐ 우리 반 버킷리스트 모아보기</button>
+      </nav>
+
+      <!-- 교사 탭 1: 기존 실시간 현황판 -->
+      <div class="teacher-tab-panel active" id="teacher-tab-overview">
+        <!-- 우리 반 독서왕 · 성실왕 · 계단왕 1·2·3위 -->
+        <div class="grid-3" style="margin-bottom: 18px;">
+          <div class="ranking-card ranking-reading" id="teacherReadingRanking" style="margin-bottom:0;"></div>
+          <div class="ranking-card ranking-habit" id="teacherHabitRanking" style="margin-bottom:0;"></div>
+          <div class="ranking-card ranking-game" id="teacherGameRanking" style="margin-bottom:0;"></div>
+        </div>
+
+        <!-- 현황표 + 실시간 활동 로그 -->
+        <div class="dashboard-layout">
+          <div class="panel-card">
+            <div class="card-head-row">
+              <div>
+                <h3 class="section-heading">📋 학생별 실시간 기록 현황</h3>
+                <p class="section-sub">학생을 클릭하면 모든 기록과 최초 작성일·수정일·수정 횟수를 자세히 볼 수 있어요.</p>
+              </div>
+              <input type="search" id="teacherSearchInput" class="search-input" placeholder="학생 이름·번호 검색...">
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width: 56px;">번호</th>
+                    <th style="width: 88px;">이름</th>
+                    <th>버킷리스트</th>
+                    <th>독서</th>
+                    <th>습관달력</th>
+                    <th>선택과제</th>
+                    <th>안전서약</th>
+                    <th>응원</th>
+                    <th>최근 기록 · 수정일시</th>
+                    <th style="width: 84px;">상세</th>
+                  </tr>
+                </thead>
+                <tbody id="teacherStudentTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card panel-cream">
+            <div class="card-head-row">
+              <h3 class="section-heading">⚡ 실시간 활동 로그</h3>
+              <span class="sync-mini">LIVE</span>
+            </div>
+            <p class="section-sub" style="margin-bottom: 12px;">작성·수정 시각이 자동으로 누적됩니다.</p>
+            <div id="activityFeedList" class="activity-feed"></div>
+          </div>
+        </div>
       </div>
 
-      <!-- 현황표 + 실시간 활동 로그 -->
-      <div class="dashboard-layout">
+      <!-- 교사 탭 2: 우리 반 생활계획표 모아보기 -->
+      <div class="teacher-tab-panel" id="teacher-tab-timetables">
         <div class="panel-card">
           <div class="card-head-row">
             <div>
-              <h3 class="section-heading">📋 학생별 실시간 기록 현황</h3>
-              <p class="section-sub">학생을 클릭하면 모든 기록과 최초 작성일·수정일·수정 횟수를 자세히 볼 수 있어요.</p>
+              <h3 class="section-heading">🕒 우리 반 겨울방학 생활계획표 갤러리</h3>
+              <p class="section-sub">교실 화면에 띄워 아이들과 서로의 하루 시간표를 함께 구경해 보세요! (카드를 누르면 크게 볼 수 있어요)</p>
             </div>
-            <input type="search" id="teacherSearchInput" class="search-input" placeholder="학생 이름·번호 검색...">
+            <label class="bulk-check" style="color:#254E70;">
+              <input type="checkbox" id="ttGalleryOnlyFilled">
+              <span>작성한 학생만 보기</span>
+            </label>
           </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th style="width: 56px;">번호</th>
-                  <th style="width: 88px;">이름</th>
-                  <th>버킷리스트</th>
-                  <th>독서</th>
-                  <th>습관달력</th>
-                  <th>선택과제</th>
-                  <th>안전서약</th>
-                  <th>응원</th>
-                  <th>최근 기록 · 수정일시</th>
-                  <th style="width: 84px;">상세</th>
-                </tr>
-              </thead>
-              <tbody id="teacherStudentTableBody"></tbody>
-            </table>
-          </div>
+          <div id="teacherTimetableGallery" class="gallery-grid-tt"></div>
         </div>
+      </div>
 
-        <div class="panel-card panel-cream">
+      <!-- 교사 탭 3: 우리 반 버킷리스트 모아보기 -->
+      <div class="teacher-tab-panel" id="teacher-tab-buckets">
+        <div class="panel-card">
           <div class="card-head-row">
-            <h3 class="section-heading">⚡ 실시간 활동 로그</h3>
-            <span class="sync-mini">LIVE</span>
+            <div>
+              <h3 class="section-heading">⭐ 우리 반 겨울방학 버킷리스트 갤러리</h3>
+              <p class="section-sub">전체 카드 보기 또는 특정 항목(예: 방학 후 멋진 나, 나와의 약속)만 골라 한 화면에 비교해 보세요!</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <select id="bucketItemFilterSelect" class="class-select">
+                <option value="all">📋 전체 항목 모아보기</option>
+                <option value="b1">1. 매일 아침 할 일</option>
+                <option value="b2">2. 하루에 ~분씩 할 일</option>
+                <option value="b3">3. 주 ~회 꼭 할 일</option>
+                <option value="b4">4. 향상시키고 싶은 실력</option>
+                <option value="b5">5. 매일 밤 자기 전 습관</option>
+                <option value="b6">6. 방학이 끝난 뒤 멋진 나</option>
+                <option value="b7">7. 일주일 독서 목표 권수</option>
+                <option value="b8">8. 나만의 자유 목표</option>
+                <option value="promises">🤝 나와의 약속 (3가지)</option>
+              </select>
+              <label class="bulk-check" style="color:#254E70;">
+                <input type="checkbox" id="bucketGalleryOnlyFilled">
+                <span>작성한 학생만 보기</span>
+              </label>
+            </div>
           </div>
-          <p class="section-sub" style="margin-bottom: 12px;">작성·수정 시각이 자동으로 누적됩니다.</p>
-          <div id="activityFeedList" class="activity-feed"></div>
+          <div id="teacherBucketGallery" class="gallery-grid-bucket"></div>
         </div>
       </div>
     </section>
@@ -779,6 +837,6 @@
   <script src="export-print.js?v=20261230"></script>
   <script src="quiz-bank.js?v=20261228f"></script>
   <script src="stairs-game.js?v=20261228g"></script>
-  <script src="app.js?v=20261230"></script>
+  <script src="app.js?v=20261230b"></script>
 </body>
 </html>

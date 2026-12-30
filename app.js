@@ -2333,6 +2333,139 @@
         )
         .join('');
     }
+
+    renderTeacherTimetableGallery();
+    renderTeacherBucketGallery();
+  }
+
+  function renderTeacherTimetableGallery() {
+    const wrap = document.getElementById('teacherTimetableGallery');
+    const TT = window.WINTER_TIMETABLE;
+    if (!wrap || !TT) return;
+
+    const onlyFilled = Boolean(document.getElementById('ttGalleryOnlyFilled')?.checked);
+    const students = [...state.students].sort((a, b) => a.no - b.no);
+    const list = students.filter((st) => {
+      const items = (st.plan.timetable && st.plan.timetable.items) || [];
+      return onlyFilled ? items.length > 0 : true;
+    });
+
+    if (list.length === 0) {
+      wrap.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">표시할 생활계획표가 아직 없습니다.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = list
+      .map((st) => {
+        const tt = st.plan.timetable || { items: [] };
+        const items = [...(tt.items || [])].sort((a, b) => a.start.localeCompare(b.start));
+        const bal = TT.computeBalance(items);
+        return `
+          <div class="gallery-card clickable" data-gallery-detail="${st.id}">
+            <div class="gallery-card-head">
+              <div class="gallery-student-name">${st.no}번 ${escapeHtml(st.name)}</div>
+              <span class="badge-soft">${items.length > 0 ? `${items.length}개 활동` : '미작성'}</span>
+            </div>
+            ${
+              items.length > 0
+                ? `<div>${TT.buildTimetableSvg(items, 240)}</div>
+                   <div style="font-size:12px;color:#5B6B79;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
+                     <span>공부·독서 ${TT.formatHours(bal.study)}</span>
+                     <span>운동·놀이 ${TT.formatHours(bal.play)}</span>
+                     <span>잠자기 ${TT.formatHours(bal.sleep)}</span>
+                   </div>`
+                : `<div class="empty-state" style="padding:32px 10px;">아직 생활계획표를 작성하지 않았어요.</div>`
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    wrap.querySelectorAll('[data-gallery-detail]').forEach((card) => {
+      card.onclick = () => openStudentDetailModal(card.dataset.galleryDetail);
+    });
+  }
+
+  function formatSingleBucketItem(bl, key) {
+    const vals = (bl && bl.values) || {};
+    if (key === 'promises') {
+      const ps = ((bl && bl.promises) || []).filter((x) => String(x || '').trim().length > 0);
+      if (ps.length === 0) return '';
+      return ps.map((p, i) => `${i + 1}. ${escapeHtml(p)}`).join('<br>');
+    }
+    const promptObj = DATA.bucketPrompts.find((p) => p.id === key);
+    if (!promptObj) return '';
+    const v = String(vals[key] || '').trim();
+    const nv = String(vals[key + '_num'] || '').trim();
+    if (!v && !nv) return '';
+    if (promptObj.onlyNum) return `${promptObj.prefix} <b>${escapeHtml(nv)}</b>${promptObj.suffix}`;
+    if (promptObj.hasNum) return `${promptObj.prefix} <b>${escapeHtml(nv || '?')}</b>${promptObj.mid} <b>${escapeHtml(v)}</b> ${promptObj.suffix}`;
+    return `${promptObj.prefix} <b>${escapeHtml(v)}</b> ${promptObj.suffix}`;
+  }
+
+  function renderTeacherBucketGallery() {
+    const wrap = document.getElementById('teacherBucketGallery');
+    if (!wrap) return;
+    const filterKey = document.getElementById('bucketItemFilterSelect')?.value || 'all';
+    const onlyFilled = Boolean(document.getElementById('bucketGalleryOnlyFilled')?.checked);
+    const students = [...state.students].sort((a, b) => a.no - b.no);
+
+    const cards = students
+      .map((st) => {
+        const bl = st.plan.bucketList || { values: {}, promises: [] };
+        if (filterKey === 'all') {
+          const lines = DATA.bucketPrompts
+            .map((p, idx) => {
+              const txt = formatSingleBucketItem(bl, p.id);
+              return txt ? `<li><b>${idx + 1}.</b> ${txt}</li>` : '';
+            })
+            .filter(Boolean);
+          const promises = (bl.promises || []).filter((x) => String(x || '').trim().length > 0);
+          const hasAny = lines.length > 0 || promises.length > 0;
+          if (onlyFilled && !hasAny) return '';
+          return `
+            <div class="bucket-gallery-card clickable" data-gallery-detail="${st.id}">
+              <div class="gallery-card-head">
+                <div class="gallery-student-name">${st.no}번 ${escapeHtml(st.name)}</div>
+                <span class="badge-soft">${hasAny ? `${lines.length}개 작성` : '미작성'}</span>
+              </div>
+              ${
+                hasAny
+                  ? `<ul class="bucket-gallery-list">${lines.join('')}</ul>
+                     ${promises.length > 0 ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #EAD8BE;font-size:12.5px;color:#7C4D1E;"><strong>🤝 나와의 약속:</strong> ${promises.map(escapeHtml).join(' / ')}</div>` : ''}`
+                  : `<div class="empty-state" style="padding:20px 10px;">아직 버킷리스트를 작성하지 않았어요.</div>`
+              }
+            </div>
+          `;
+        } else {
+          const singleHtml = formatSingleBucketItem(bl, filterKey);
+          if (onlyFilled && !singleHtml) return '';
+          return `
+            <div class="bucket-gallery-card clickable" data-gallery-detail="${st.id}">
+              <div class="gallery-card-head">
+                <div class="gallery-student-name">${st.no}번 ${escapeHtml(st.name)}</div>
+                <span class="badge-soft">${singleHtml ? '작성 ✅' : '미작성'}</span>
+              </div>
+              ${
+                singleHtml
+                  ? `<div class="bucket-gallery-highlight">${singleHtml}</div>`
+                  : `<div style="color:#8C9AA6;font-size:13px;padding:8px 2px;">아직 작성 전입니다.</div>`
+              }
+            </div>
+          `;
+        }
+      })
+      .filter(Boolean);
+
+    if (cards.length === 0) {
+      wrap.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">조건에 맞는 버킷리스트가 없습니다.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = cards.join('');
+    wrap.querySelectorAll('[data-gallery-detail]').forEach((card) => {
+      card.onclick = () => openStudentDetailModal(card.dataset.galleryDetail);
+    });
   }
 
   function openStudentDetailModal(studentId) {
@@ -3019,6 +3152,19 @@
     };
 
     document.getElementById('teacherSearchInput').oninput = renderTeacherDashboard;
+    document.getElementById('teacherTabs').querySelectorAll('[data-teacher-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('#teacherTabs .tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.teacher-tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('teacher-tab-' + btn.dataset.teacherTab).classList.add('active');
+        if (btn.dataset.teacherTab === 'timetables') renderTeacherTimetableGallery();
+        if (btn.dataset.teacherTab === 'buckets') renderTeacherBucketGallery();
+      };
+    });
+    document.getElementById('ttGalleryOnlyFilled').onchange = renderTeacherTimetableGallery;
+    document.getElementById('bucketItemFilterSelect').onchange = renderTeacherBucketGallery;
+    document.getElementById('bucketGalleryOnlyFilled').onchange = renderTeacherBucketGallery;
     document.getElementById('manageStudentsBtn').onclick = openManageStudentsModal;
     document.getElementById('addStudentBtn').onclick = addStudent;
     document.getElementById('downloadTemplateBtn').onclick = downloadRosterTemplate;
