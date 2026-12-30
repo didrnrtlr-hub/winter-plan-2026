@@ -3225,7 +3225,14 @@
         const st = getActiveStudent();
         if (st) {
           const nextCheers = (st.plan.teacherCheers || []).length;
-          renderStudentWorkspace(st);
+          // 학생 입력칸(버킷리스트·선택과제·안전서약 등) 보호: 응원 도장과 랭킹만 부분 갱신
+          renderStudentCheers(st);
+          const rRank = document.getElementById('studentReadingRanking');
+          if (rRank) rRank.innerHTML = buildRankingHtml('reading');
+          const hRank = document.getElementById('studentHabitRanking');
+          if (hRank) hRank.innerHTML = buildRankingHtml('habit');
+          const gRank = document.getElementById('studentGameRanking');
+          if (gRank) gRank.innerHTML = buildRankingHtml('game');
           if (nextCheers > prevCheers) {
             showToast('💌 선생님께서 새 응원 도장을 보내주셨어요!');
           }
