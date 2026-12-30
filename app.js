@@ -224,7 +224,7 @@
     });
   }
 
-  async function loadActiveClassFromCloud(showNotice = false) {
+  async function loadActiveClassFromCloud(isRealtime = false) {
     if (!cloudConnected || !SB) return;
     const prevCheers = session.role === 'student' ? (getActiveStudent()?.plan?.teacherCheers?.length || 0) : 0;
     try {
@@ -239,14 +239,26 @@
       renderClassSelectors();
       if (session.role === 'teacher') {
         renderTeacherDashboard();
-        if (showNotice) showToast('⚡ 새 학생 기록이 실시간 반영되었습니다!');
+        if (isRealtime) showToast('⚡ 새 학생 기록이 실시간 반영되었습니다!');
       } else if (session.role === 'student') {
         const st = getActiveStudent();
         if (st) {
           const nextCheers = (st.plan.teacherCheers || []).length;
-          renderStudentWorkspace(st);
-          if (showNotice && nextCheers > prevCheers) {
-            showToast('💌 선생님께서 새 응원 도장을 보내주셨어요!');
+          if (isRealtime) {
+            // ★ 실시간 갱신 시 학생이 작성 중인 입력칸(버킷리스트·선택과제·시간표 등)을 절대 덮어쓰지 않고
+            // 응원 도장과 우리 반 랭킹 카드만 안전하게 부분 갱신!
+            renderStudentCheers(st);
+            const rRank = document.getElementById('studentReadingRanking');
+            if (rRank) rRank.innerHTML = buildRankingHtml('reading');
+            const hRank = document.getElementById('studentHabitRanking');
+            if (hRank) hRank.innerHTML = buildRankingHtml('habit');
+            const gRank = document.getElementById('studentGameRanking');
+            if (gRank) gRank.innerHTML = buildRankingHtml('game');
+            if (nextCheers > prevCheers) {
+              showToast('💌 선생님께서 새 응원 도장을 보내주셨어요!');
+            }
+          } else {
+            renderStudentWorkspace(st);
           }
         }
       } else {
