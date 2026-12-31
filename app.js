@@ -138,7 +138,7 @@
       safetyPledge: { signedName: '', createdAt: null, updatedAt: null, editCount: 0 },
       teacherCheers: [],
       timetable: { items: [], createdAt: null, updatedAt: null, editCount: 0 },
-      game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {}, quizTicketsByDate: {} }
+      game: { bestFloor: 0, playCount: 0, quizSolved: 0, lastPlayedAt: null, playsByDate: {}, quizTicketsByDate: {}, banUntil: null, banReason: '' }
     };
   }
 
@@ -183,6 +183,47 @@
     if (Number.isNaN(d.getTime())) return false;
     const localYmd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     return localYmd === ymd;
+  }
+
+  function getGameBanInfo(st) {
+    const g = st && st.plan && st.plan.game;
+    if (!g || !g.banUntil) return { banned: false, untilIso: null, remainText: '', reason: '' };
+    const untilMs = new Date(g.banUntil).getTime();
+    const diffMs = untilMs - Date.now();
+    if (Number.isNaN(untilMs) || diffMs <= 0) {
+      return { banned: false, untilIso: null, remainText: '', reason: '' };
+    }
+    const totalMin = Math.ceil(diffMs / 60000);
+    const days = Math.floor(totalMin / 1440);
+    const hours = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}일`);
+    if (hours > 0) parts.push(`${hours}시간`);
+    if (mins > 0 || parts.length === 0) parts.push(`${mins}분`);
+    return {
+      banned: true,
+      untilIso: g.banUntil,
+      remainText: parts.join(' '),
+      reason: g.banReason || '독서록을 정성껏 다시 작성해 주세요!'
+    };
+  }
+
+  function applyGamePenalty(st, hours, reasonText) {
+    if (!st) return;
+    if (!st.plan.game) st.plan.game = createEmptyPlan().game;
+    if (hours <= 0) {
+      st.plan.game.banUntil = null;
+      st.plan.game.banReason = '';
+      pushActivity(st, '게임제한', '수정', '선생님이 게임 이용 제한을 해제함');
+    } else {
+      const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+      st.plan.game.banUntil = until;
+      st.plan.game.banReason = (reasonText || '').trim() || '독서록을 정성껏 다시 작성해 주세요!';
+      pushActivity(st, '게임제한', '수정', `${hours}시간 게임 이용 제한 (${st.plan.game.banReason})`);
+    }
+    saveState();
+    syncStudentToCloud(st);
   }
 
   function getTodayGameTicketInfo(st) {
@@ -253,6 +294,7 @@
             if (hRank) hRank.innerHTML = buildRankingHtml('habit');
             const gRank = document.getElementById('studentGameRanking');
             if (gRank) gRank.innerHTML = buildRankingHtml('game');
+            renderGameBanUi(st);
             if (nextCheers > prevCheers) {
               showToast('💌 선생님께서 새 응원 도장을 보내주셨어요!');
             }
@@ -981,10 +1023,38 @@
     renderGameTab(st);
   }
 
+  function renderGameBanUi(st) {
+    const ban = getGameBanInfo(st);
+    const banEl = document.getElementById('gameBanBanner');
+    const startBtn = document.getElementById('gameStartBtn');
+    const retryBtn = document.getElementById('gameRetryBtn');
+    if (banEl) {
+      if (ban.banned) {
+        banEl.hidden = false;
+        banEl.innerHTML = `
+          <div class="ban-banner-title">🚫 선생님께서 계단 게임을 잠시 제한하셨어요!</div>
+          <div style="font-size:13.5px;line-height:1.55;">
+            <div><strong>사유:</strong> ${escapeHtml(ban.reason)}</div>
+            <div><strong>해제 시각:</strong> ${formatDateTime(ban.untilIso)} <span class="ban-chip">남은 시간: ${ban.remainText}</span></div>
+          </div>
+        `;
+        if (window.WINTER_STAIRS_GAME) window.WINTER_STAIRS_GAME.resetToIdle();
+      } else {
+        banEl.hidden = true;
+        banEl.innerHTML = '';
+      }
+    }
+    if (ban.banned) {
+      if (startBtn) startBtn.textContent = `🚫 게임 제한 중 (${ban.remainText} 남음)`;
+      if (retryBtn) retryBtn.textContent = `🚫 게임 제한 중 (${ban.remainText} 남음)`;
+    }
+  }
+
   function renderGameTab(st) {
     const rankEl = document.getElementById('studentGameRanking');
     if (rankEl) rankEl.innerHTML = buildRankingHtml('game');
 
+    const ban = getGameBanInfo(st);
     const t = getTodayGameTicketInfo(st);
     const best = (st.plan.game && st.plan.game.bestFloor) || 0;
     const bestBadge = document.getElementById('gameMyBestBadge');
@@ -1020,12 +1090,19 @@
     if (retryBtn) {
       retryBtn.textContent = t.remaining > 0 ? `🔄 티켓으로 다시 도전하기 (남은 ${t.remaining}장)` : '🔒 오늘 남은 티켓이 없어요!';
     }
+    renderGameBanUi(st);
 
     if (window.WINTER_STAIRS_GAME) {
       window.WINTER_STAIRS_GAME.init({
         canStart: () => {
           const cur = getActiveStudent();
           if (!cur) return false;
+          const curBan = getGameBanInfo(cur);
+          if (curBan.banned) {
+            showToast(`🚫 게임 이용이 제한되어 있어요! (${curBan.remainText} 남음 — ${curBan.reason})`);
+            renderGameBanUi(cur);
+            return false;
+          }
           const info = getTodayGameTicketInfo(cur);
           if (info.remaining <= 0) {
             showToast('🎟️ 습관 달력(+2장), 독서록(+2장), 또는 4학년 퀴즈(최대 2장)로 티켓을 얻어 보세요!');
@@ -1072,6 +1149,12 @@
   function openTicketQuizModal() {
     const st = getActiveStudent();
     if (!st) return;
+    const curBan = getGameBanInfo(st);
+    if (curBan.banned) {
+      showToast(`🚫 게임 이용이 제한되어 있어요! (${curBan.remainText} 남음 — ${curBan.reason})`);
+      renderGameBanUi(st);
+      return;
+    }
     const info = getTodayGameTicketInfo(st);
     if (info.quizTicketsToday >= 2) {
       showToast('오늘 퀴즈로 얻을 수 있는 티켓 2장을 모두 받았어요! 내일 다시 도전해요 😊');
@@ -2323,10 +2406,11 @@
           : `<span style="color:#8C9AA6;">아직 기록 없음</span>`;
 
         const cheersCount = (st.plan.teacherCheers || []).length;
+        const banInfo = getGameBanInfo(st);
         return `
           <tr>
             <td style="font-weight:700;color:#3B7EA1;">${st.no}번</td>
-            <td><strong>${escapeHtml(st.name)}</strong></td>
+            <td><strong>${escapeHtml(st.name)}</strong>${banInfo.banned ? `<span class="ban-chip" title="${escapeHtml(banInfo.reason)}">🚫 ${banInfo.remainText}</span>` : ''}</td>
             <td><span class="badge-soft">${m.bucketPct}%</span></td>
             <td><strong>${m.readingCount}권</strong></td>
             <td><strong>${m.habitCount}일</strong></td>
@@ -2529,7 +2613,10 @@
                   <strong style="color:#254E70;font-size:14.5px;">「${escapeHtml(log.title)}」</strong>
                   <span class="badge-soft" style="background:#ECF8F5;color:#2E7D6B;">${escapeHtml(log.date)}</span>
                 </div>
-                <button type="button" class="btn btn-danger-outline btn-sm" data-class-del-read-st="${st.id}" data-class-del-read-id="${escapeHtml(log.id)}">삭제</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" style="border-color:#F3B8B2;color:#A63636;" data-class-ban-st="${st.id}">🚫 게임제한</button>
+                  <button type="button" class="btn btn-danger-outline btn-sm" data-class-del-read-st="${st.id}" data-class-del-read-id="${escapeHtml(log.id)}">삭제</button>
+                </div>
               </div>
               <div style="white-space:pre-wrap;color:#2A343D;line-height:1.58;margin-bottom:6px;">${escapeHtml(log.thought)}</div>
               <div class="meta-dates">최초 작성: ${formatDateTime(log.createdAt)} ${isEdited(log) ? `· <b>최종 수정: ${formatDateTime(log.updatedAt)} (${log.editCount}회)</b>` : ''}</div>
@@ -2548,6 +2635,24 @@
 
     document.querySelectorAll('[data-read-open-st]').forEach((btn) => {
       btn.onclick = () => openStudentDetailModal(btn.dataset.readOpenSt);
+    });
+    document.querySelectorAll('[data-class-ban-st]').forEach((btn) => {
+      btn.onclick = () => {
+        const st = state.students.find((s) => s.id === btn.dataset.classBanSt);
+        if (!st) return;
+        const hrsStr = prompt(`${st.no}번 ${st.name} 학생의 게임을 몇 시간 동안 제한할까요?\n(예: 1, 3, 6, 12, 24, 72 / 0 입력 시 해제)`, '24');
+        if (hrsStr === null) return;
+        const hrs = Number(hrsStr.trim());
+        if (Number.isNaN(hrs) || hrs < 0) {
+          showToast('올바른 시간(숫자)을 입력해 주세요.');
+          return;
+        }
+        const reason = hrs > 0 ? prompt('학생에게 보여줄 제한 사유를 입력하세요:', '독서록을 정성껏 다시 작성해 주세요!') : '';
+        if (hrs > 0 && reason === null) return;
+        applyGamePenalty(st, hrs, reason);
+        renderTeacherDashboard();
+        showToast(hrs > 0 ? `${st.name} 학생에게 ${hrs}시간 게임 제한을 적용했습니다! 🚫` : `${st.name} 학생의 게임 제한을 해제했습니다.`);
+      };
     });
     document.querySelectorAll('[data-class-del-read-id]').forEach((btn) => {
       btn.onclick = () => {
@@ -2710,6 +2815,7 @@
               .join('')}
           </div>`;
 
+    const banInfo = getGameBanInfo(st);
     document.getElementById('detailModalBody').innerHTML = `
       <div class="cheer-compose-box">
         <div style="font-family:'Jua',sans-serif;font-size:16px;color:#C85A5A;">💌 선생님 응원 도장 · 한 줄 코멘트 남기기</div>
@@ -2723,6 +2829,28 @@
           <button type="button" class="btn btn-coral btn-sm" id="detailSendCheerBtn" style="white-space:nowrap;">응원 보내기</button>
         </div>
         ${cheersHtml}
+      </div>
+
+      <div class="penalty-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-family:'Jua',sans-serif;font-size:16px;color:#A63636;">🚫 계단 게임 이용 제한 (패널티)</div>
+          ${banInfo.banned ? `<span class="ban-chip">제한 중 · ${formatDateTime(banInfo.untilIso)}까지 (${banInfo.remainText} 남음)</span>` : '<span class="badge-soft" style="background:#ECF8F5;color:#2E7D6B;">현재 정상 이용 중</span>'}
+        </div>
+        ${banInfo.banned ? `<div style="font-size:12.5px;color:#8F2D2D;margin-top:4px;"><strong>현재 사유:</strong> ${escapeHtml(banInfo.reason)}</div>` : ''}
+        <div class="penalty-controls">
+          <select id="detailPenaltyHours" class="class-select" style="font-size:13px;">
+            <option value="1">1시간 제한</option>
+            <option value="3">3시간 제한</option>
+            <option value="6">6시간 제한</option>
+            <option value="12">12시간 제한</option>
+            <option value="24" selected>24시간 (1일) 제한</option>
+            <option value="72">72시간 (3일) 제한</option>
+            <option value="168">168시간 (7일) 제한</option>
+          </select>
+          <input type="text" id="detailPenaltyReason" placeholder="사유 (예: 독서록을 정성껏 다시 작성해 주세요!)" value="${escapeHtml(banInfo.banned ? banInfo.reason : '독서록을 정성껏 다시 작성해 주세요!')}" style="flex:1;min-width:180px;">
+          <button type="button" class="btn btn-coral btn-sm" id="detailApplyPenaltyBtn">제한 적용</button>
+          ${banInfo.banned ? `<button type="button" class="btn btn-outline btn-sm" id="detailClearPenaltyBtn">즉시 해제</button>` : ''}
+        </div>
       </div>
 
       <div class="detail-section">
@@ -2848,6 +2976,27 @@
     document.getElementById('detailCheerInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendCheer();
     });
+
+    const applyPenBtn = document.getElementById('detailApplyPenaltyBtn');
+    if (applyPenBtn) {
+      applyPenBtn.onclick = () => {
+        const hrs = Number(document.getElementById('detailPenaltyHours').value) || 24;
+        const reason = document.getElementById('detailPenaltyReason').value.trim();
+        applyGamePenalty(st, hrs, reason);
+        renderTeacherDashboard();
+        openStudentDetailModal(studentId);
+        showToast(`${st.name} 학생에게 ${hrs}시간 게임 이용 제한을 적용했습니다! 🚫`);
+      };
+    }
+    const clearPenBtn = document.getElementById('detailClearPenaltyBtn');
+    if (clearPenBtn) {
+      clearPenBtn.onclick = () => {
+        applyGamePenalty(st, 0, '');
+        renderTeacherDashboard();
+        openStudentDetailModal(studentId);
+        showToast(`${st.name} 학생의 게임 제한을 즉시 해제했습니다! ✅`);
+      };
+    }
 
     document.querySelectorAll('[data-del-cheer]').forEach((btn) => {
       btn.onclick = () => {
